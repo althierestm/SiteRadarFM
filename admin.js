@@ -13,9 +13,28 @@ const adminState = {
   schedule: [],
   feed: [],
   listeners: [],
-  votesCount: 0,
+  trackVotes: [],
+  dailyVisits: {},
+  onlineCount: 0,
   uploadTargetInputId: null
 };
+
+function getBrasiliaDateKey(dateObj = new Date()) {
+  const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const y = brDate.getFullYear();
+  const m = String(brDate.getMonth() + 1).padStart(2, "0");
+  const d = String(brDate.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getLast7DaysKeys() {
+  const keys = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400000);
+    keys.push(getBrasiliaDateKey(dt));
+  }
+  return keys;
+}
 
 function notify(msg) {
   const el = document.getElementById("adminToast");
@@ -93,6 +112,67 @@ async function deleteDoc(col, id) {
   if (!confirm("Confirma a exclusão permanente deste item?")) return;
   await db.collection(col).doc(id).delete();
   notify("Item removido.");
+}
+
+function getAggregatedTrackVotes() {
+  const byKey = new Map();
+
+  adminState.trackVotes.forEach(item => {
+    const artist = (item.artist || "RADAR FM 87.9").trim();
+    const title = (item.title || item.trackLabel || "A RÁDIO DE MURIAÉ").trim();
+    const key = `${artist.toLowerCase()}___${title.toLowerCase()}`;
+
+    const prev = byKey.get(key) || {
+      docIds: [],
+      artist,
+      title,
+      likes: 0,
+      dislikes: 0,
+      updatedAt: 0
+    };
+
+    if (item.id) prev.docIds.push(item.id);
+    prev.likes += Number(item.likes || 0);
+    prev.dislikes += Number(item.dislikes || 0);
+    prev.updatedAt = Math.max(prev.updatedAt, Number(item.updatedAt || item.createdAt || 0));
+    byKey.set(key, prev);
+  });
+
+  return Array.from(byKey.values()).sort((a, b) => (b.likes + b.dislikes) - (a.likes + a.dislikes));
+}
+
+async function deleteAggregatedTrackVote(docIdsCsv) {
+  if (!confirm("Deseja zerar/remover o registro de votos desta música?")) return;
+  const ids = (docIdsCsv || "").split(",").filter(Boolean);
+  for (const id of ids) {
+    await db.collection("track_votes").doc(id).delete();
+  }
+  notify("Votos da música removidos.");
+}
+
+function renderVisitsChartHtml() {
+  const keys = getLast7DaysKeys();
+  const counts = keys.map(k => Number(adminState.dailyVisits[k] || 0));
+  const maxVal = Math.max(1, ...counts);
+
+  return `
+    <div class="visits-chart">
+      ${keys.map((key, idx) => {
+        const val = counts[idx];
+        const pct = Math.max(6, Math.round((val / maxVal) * 100));
+        const label = `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+        return `
+          <div class="visit-col">
+            <span class="visit-val">${val}</span>
+            <div class="visit-bar-track">
+              <div class="visit-bar-fill" style="height:${pct}%"></div>
+            </div>
+            <span class="visit-day">${label}</span>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
 }
 
 function openCollectionModal(col, item = null) {
@@ -341,13 +421,28 @@ function renderActiveTab() {
   const tab = adminState.tab;
 
   if (tab === "overview") {
+    const todayKey = getBrasiliaDateKey();
+    const todayVisits = Number(adminState.dailyVisits[todayKey] || 0);
+    const total7Days = getLast7DaysKeys().reduce((acc, k) => acc + Number(adminState.dailyVisits[k] || 0), 0);
+    const aggregatedVotes = getAggregatedTrackVotes();
+    const totalVotes = aggregatedVotes.reduce((acc, v) => acc + v.likes + v.dislikes, 0);
+
     container.innerHTML = `
       <div class="kpi-grid">
-        <div class="kpi-card"><span>Matérias Publicadas</span><strong>${adminState.news.length}</strong></div>
-        <div class="kpi-card"><span>Promoções Ativas</span><strong>${adminState.promos.length}</strong></div>
-        <div class="kpi-card"><span>Radar Maníacos</span><strong>${adminState.listeners.length}</strong></div>
-        <div class="kpi-card"><span>Votos nas Músicas</span><strong>${adminState.votesCount}</strong></div>
+        <div class="kpi-card"><span>Online no Momento</span><strong>${adminState.onlineCount}</strong></div>
+        <div class="kpi-card"><span>Acessos Hoje</span><strong>${todayVisits}</strong></div>
+        <div class="kpi-card"><span>Acessos (7 Dias)</span><strong>${total7Days}</strong></div>
+        <div class="kpi-card"><span>Total de Votos</span><strong>${totalVotes}</strong></div>
       </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2>Gráfico de Acessos Diários (Últimos 7 Dias)</h2>
+          <span class="badge-pill">Tempo Real</span>
+        </div>
+        ${renderVisitsChartHtml()}
+      </div>
+
       <div class="panel-card">
         <div class="panel-header"><h2>Status da Transmissão e Integrações</h2></div>
         <p style="font-size:0.9rem;color:#334155;line-height:1.7">
@@ -355,6 +450,42 @@ function renderActiveTab() {
           <strong>Metadados RDS:</strong> ${adminState.settings.rdsUrl}<br>
           <strong>Upload Direto ImgBB:</strong> ${adminState.settings.imgbbApiKey ? "Configurado e ativo" : "Aguardando chave API na aba Configurações"}
         </p>
+      </div>
+    `;
+  }
+
+  if (tab === "votes") {
+    const rows = getAggregatedTrackVotes();
+    container.innerHTML = `
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2>Votos por Música (Acumulado Sem Duplicar Linhas)</h2>
+          <span class="badge-pill">${rows.length} música(s)</span>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Música</th>
+              <th>Artista</th>
+              <th>Likes</th>
+              <th>Deslikes</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.length ? rows.map(r => `
+              <tr>
+                <td><strong>${r.title}</strong></td>
+                <td>${r.artist}</td>
+                <td><span class="badge-pill badge-like">Like: ${r.likes}</span></td>
+                <td><span class="badge-pill badge-dislike">Deslike: ${r.dislikes}</span></td>
+                <td>
+                  <button class="btn-danger" onclick="deleteAggregatedTrackVote('${r.docIds.join(",")}')">Excluir</button>
+                </td>
+              </tr>
+            `).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum voto registrado ainda.</td></tr>`}
+          </tbody>
+        </table>
       </div>
     `;
   }
@@ -693,9 +824,34 @@ function initAdminListeners() {
   });
 
   db.collection("track_votes").onSnapshot(snap => {
-    adminState.votesCount = snap.size;
+    adminState.trackVotes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (adminState.tab === "votes" || adminState.tab === "overview") renderActiveTab();
+  });
+
+  db.collection("site_visits_daily").onSnapshot(snap => {
+    const map = {};
+    snap.docs.forEach(d => {
+      const data = d.data() || {};
+      map[data.date || d.id] = Number(data.count || 0);
+    });
+    adminState.dailyVisits = map;
     if (adminState.tab === "overview") renderActiveTab();
   });
+
+  db.collection("site_presence").onSnapshot(snap => {
+    const cutoff = Date.now() - 75000;
+    let activeUsers = 0;
+    snap.docs.forEach(d => {
+      const lastSeen = Number((d.data() || {}).lastSeen || 0);
+      if (lastSeen >= cutoff) activeUsers += 1;
+    });
+    adminState.onlineCount = activeUsers;
+    if (adminState.tab === "overview") renderActiveTab();
+  });
+
+  setInterval(() => {
+    if (adminState.tab === "overview") renderActiveTab();
+  }, 15000);
 }
 
 function enterDashboard() {
