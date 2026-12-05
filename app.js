@@ -144,10 +144,19 @@ function openStudioLiveTab() {
   }
 
   if (videoEl && RADAR_STUDIO_CONFIG.studioVideoUrl) {
+    videoEl.setAttribute("playsinline", "");
+    videoEl.setAttribute("webkit-playsinline", "");
+    videoEl.preload = "metadata";
+
     if (videoEl.src !== RADAR_STUDIO_CONFIG.studioVideoUrl) {
       videoEl.src = RADAR_STUDIO_CONFIG.studioVideoUrl;
+      videoEl.load();
     }
-    videoEl.play().catch(() => {});
+
+    videoEl.play().catch(() => {
+      videoEl.muted = true;
+      videoEl.play().catch(() => {});
+    });
   }
 
   if (!state.isPlaying) {
@@ -731,36 +740,6 @@ function renderSchedule() {
       </div>
     `;
   }
-
-  const nextList = document.getElementById("nextShowsList");
-  if (nextList) {
-    nextList.innerHTML = [next1, next2].map(item => `
-      <div class="next-show-row">
-        <div class="next-show-left">
-          <span class="next-show-time">${item.startTime.replace(":", "h")}</span>
-          <span class="next-show-name">${item.title}</span>
-        </div>
-        <span class="next-show-host">${item.host}</span>
-      </div>
-    `).join("");
-  }
-
-  const modalList = document.getElementById("fullScheduleModalList");
-  if (modalList) {
-    modalList.innerHTML = list.map(item => `
-      <div class="next-show-row">
-        <div class="next-show-left">
-          <span class="next-show-time">${item.startTime} - ${item.endTime}</span>
-          <div>
-            <div class="next-show-name">${item.title}</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">${item.description}</div>
-          </div>
-        </div>
-        <span class="next-show-host">${item.host}</span>
-      </div>
-    `).join("");
-  }
-}
 
   const nextList = document.getElementById("nextShowsList");
   if (nextList) {
