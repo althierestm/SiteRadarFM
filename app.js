@@ -20,19 +20,44 @@ const state = {
     title: "A RÁDIO DE MURIAÉ",
     cover: RADAR_CONFIG.defaultSettings.logoUrl
   },
+  trackStats: {},
   fontScale: 1
 };
 
 const audioEl = document.getElementById("radioAudio");
 let rdsEventSource = null;
 let lastRdsString = "";
+let presenceIntervalId = null;
+
+function getBrasiliaDateKey(dateObj = new Date()) {
+  const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const y = brDate.getFullYear();
+  const m = String(brDate.getMonth() + 1).padStart(2, "0");
+  const d = String(brDate.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getVisitorSessionId() {
+  let sid = sessionStorage.getItem("radar_visitor_sid");
+  if (!sid) {
+    sid = `vis_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    sessionStorage.setItem("radar_visitor_sid", sid);
+  }
+  return sid;
+}
+
+function buildTrackDocId(artist, title) {
+  const raw = `${(artist || "").trim()}___${(title || "").trim()}`.toLowerCase();
+  const safe = raw.replace(/[^a-z0-9_\- àáâãéêíóôõúüç]/gi, "").trim().replace(/\s+/g, "_").slice(0, 120);
+  return safe || "faixa_sem_titulo";
+}
 
 function showToast(msg) {
   const el = document.getElementById("toastMsg");
   if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3200);
+  setTimeout(() => el.classList.remove("show"), 3600);
 }
 
 function openModal(id) {
@@ -189,6 +214,32 @@ async function fetchTrackArtwork(query) {
   return state.settings.logoUrl;
 }
 
+function syncVoteButtonsForCurrentTrack() {
+  const docId = buildTrackDocId(state.currentTrack.artist, state.currentTrack.title);
+  const stats = state.trackStats[docId] || { likes: 0, dislikes: 0 };
+  const sessionVoteKey = `radar_voted_${docId}`;
+  const lastVote = sessionStorage.getItem(sessionVoteKey);
+
+  const likeBtn = document.getElementById("likeTrackBtn");
+  const dislikeBtn = document.getElementById("dislikeTrackBtn");
+  const studioLikeBtn = document.getElementById("studioLikeBtn");
+  const studioDislikeBtn = document.getElementById("studioDislikeBtn");
+
+  if (likeBtn) likeBtn.classList.toggle("active", lastVote === "like");
+  if (dislikeBtn) dislikeBtn.classList.toggle("active", lastVote === "dislike");
+  if (studioLikeBtn) studioLikeBtn.classList.toggle("active", lastVote === "like");
+  if (studioDislikeBtn) studioDislikeBtn.classList.toggle("active", lastVote === "dislike");
+
+  if (studioLikeBtn) {
+    const span = studioLikeBtn.querySelector("span");
+    if (span) span.textContent = `Curtir (${stats.likes || 0})`;
+  }
+  if (studioDislikeBtn) {
+    const span = studioDislikeBtn.querySelector("span");
+    if (span) span.textContent = `Não curti (${stats.dislikes || 0})`;
+  }
+}
+
 async function applyRdsMetadata(streamTitle) {
   if (!streamTitle || streamTitle === lastRdsString) return;
   lastRdsString = streamTitle;
@@ -219,6 +270,7 @@ async function applyRdsMetadata(streamTitle) {
   });
 
   syncStudioLiveInfo();
+  syncVoteButtonsForCurrentTrack();
   updateAllRdsMarquees();
 }
 
@@ -250,25 +302,92 @@ async function fetchMuriaeWeather() {
   } catch (e) {}
 }
 
-function voteCurrentTrack(type) {
-  const likeBtn = document.getElementById("likeTrackBtn");
-  const dislikeBtn = document.getElementById("dislikeTrackBtn");
-  const studioLikeBtn = document.getElementById("studioLikeBtn");
-  const studioDislikeBtn = document.getElementById("studioDislikeBtn");
+async function voteCurrentTrack(type) {
+  const artist = (state.currentTrack.artist || "RADAR FM 87.9").trim();
+  const title = (state.currentTrack.title || "A RÁDIO DE MURIAÉ").trim();
+  const docId = buildTrackDocId(artist, title);
+  const trackLabel = `${artist} - ${title}`;
+  const docRef = db.collection("track_votes").doc(docId);
 
-  if (likeBtn) likeBtn.classList.toggle("active", type === "like");
-  if (dislikeBtn) dislikeBtn.classList.toggle("active", type === "dislike");
-  if (studioLikeBtn) studioLikeBtn.classList.toggle("active", type === "like");
-  if (studioDislikeBtn) studioDislikeBtn.classList.toggle("active", type === "dislike");
+  try {
+    const result = await db.runTransaction(async tx => {
+      const snap = await tx.get(docRef);
+      const current = snap.exists
+        ? snap.data()
+        : {
+            artist,
+            title,
+            trackLabel,
+            likes: 0,
+            dislikes: 0,
+            createdAt: Date.now()
+          };
 
-  db.collection("track_votes").add({
-    type,
-    artist: state.currentTrack.artist,
-    title: state.currentTrack.title,
-    createdAt: Date.now()
-  }).catch(() => {});
+      const nextLikes = (current.likes || 0) + (type === "like" ? 1 : 0);
+      const nextDislikes = (current.dislikes || 0) + (type === "dislike" ? 1 : 0);
 
-  showToast(type === "like" ? "Voto positivo registrado para esta música." : "Avaliação registrada na programação.");
+      tx.set(docRef, {
+        artist,
+        title,
+        trackLabel,
+        likes: nextLikes,
+        dislikes: nextDislikes,
+        updatedAt: Date.now(),
+        createdAt: current.createdAt || Date.now()
+      }, { merge: true });
+
+      return { likes: nextLikes, dislikes: nextDislikes };
+    });
+
+    state.trackStats[docId] = {
+      ...(state.trackStats[docId] || {}),
+      artist,
+      title,
+      trackLabel,
+      likes: result.likes,
+      dislikes: result.dislikes
+    };
+
+    sessionStorage.setItem(`radar_voted_${docId}`, type);
+    syncVoteButtonsForCurrentTrack();
+    showToast(`${title}: ${result.likes} like(s) e ${result.dislikes} deslike(s).`);
+  } catch (err) {
+    showToast("Não foi possível registrar o voto agora.");
+  }
+}
+
+async function recordSiteVisitAndPresence() {
+  const sid = getVisitorSessionId();
+  const dayKey = getBrasiliaDateKey();
+  const visitSessionFlag = `radar_counted_visit_${dayKey}`;
+
+  if (!sessionStorage.getItem(visitSessionFlag)) {
+    sessionStorage.setItem(visitSessionFlag, "1");
+    const dayDocRef = db.collection("site_visits_daily").doc(dayKey);
+    try {
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(dayDocRef);
+        const prev = snap.exists ? (snap.data().count || 0) : 0;
+        tx.set(dayDocRef, {
+          date: dayKey,
+          count: prev + 1,
+          updatedAt: Date.now()
+        }, { merge: true });
+      });
+    } catch (e) {}
+  }
+
+  const sendPulse = () => {
+    db.collection("site_presence").doc(sid).set({
+      sessionId: sid,
+      lastSeen: Date.now(),
+      page: window.location.pathname || "/index.html"
+    }, { merge: true }).catch(() => {});
+  };
+
+  sendPulse();
+  if (presenceIntervalId) clearInterval(presenceIntervalId);
+  presenceIntervalId = setInterval(sendPulse, 25000);
 }
 
 function renderBanners() {
@@ -742,6 +861,15 @@ function bindFirestoreRealtime() {
     }
   });
 
+  db.collection("track_votes").onSnapshot(snap => {
+    const map = {};
+    snap.docs.forEach(d => {
+      map[d.id] = { id: d.id, ...d.data() };
+    });
+    state.trackStats = map;
+    syncVoteButtonsForCurrentTrack();
+  });
+
   const collections = [
     ["banners", "banners", renderBanners],
     ["promos", "promos", renderPromos],
@@ -776,6 +904,7 @@ document.addEventListener("DOMContentLoaded", () => {
   fetchRssNews();
   initRdsStream();
   bindFirestoreRealtime();
+  recordSiteVisitAndPresence();
   updateAllRdsMarquees();
 
   setInterval(() => stepBanner(1), 7000);
