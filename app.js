@@ -2,8 +2,7 @@ firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
 const state = {
-  
- settings: { ...RADAR_CONFIG.defaultSettings },
+  settings: { ...RADAR_CONFIG.defaultSettings },
   banners: [...DEFAULT_CONTENT.banners],
   promos: [...DEFAULT_CONTENT.promos],
   artists: [...DEFAULT_CONTENT.artists],
@@ -15,7 +14,11 @@ const state = {
   feed: [...DEFAULT_CONTENT.feed],
   currentBanner: 0,
   isPlaying: false,
-  currentTrack: { artist: "RADAR FM 87.9", title: "A RÁDIO DE MURIAÉ", cover: RADAR_CONFIG.defaultSettings.logoUrl },
+  currentTrack: {
+    artist: "RADAR FM 87.9",
+    title: "A RÁDIO DE MURIAÉ",
+    cover: RADAR_CONFIG.defaultSettings.logoUrl
+  },
   fontScale: 1
 };
 
@@ -46,22 +49,25 @@ function openStudioModal() {
 }
 
 function openAboutModal() {
-  document.getElementById("aboutModalText").textContent = state.settings.aboutText;
+  const el = document.getElementById("aboutModalText");
+  if (el) el.textContent = state.settings.aboutText;
   openModal("aboutModal");
 }
 
 function closeVideoModal() {
-  document.getElementById("youtubeIframe").src = "";
+  const iframe = document.getElementById("youtubeIframe");
+  if (iframe) iframe.src = "";
   closeModal("videoModal");
 }
 
 function openYoutubeClip(url) {
   let embedUrl = url;
-  const match = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  const match = (url || "").match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
   if (match && match[1]) {
-    embedUrl = `[https://www.youtube.com/embed/$](https://www.youtube.com/embed/$){match[1]}?autoplay=1`;
+    embedUrl = `https://www.youtube.com/embed/${match[1]}?autoplay=1`;
   }
-  document.getElementById("youtubeIframe").src = embedUrl;
+  const iframe = document.getElementById("youtubeIframe");
+  if (iframe) iframe.src = embedUrl;
   openModal("videoModal");
 }
 
@@ -76,25 +82,32 @@ function updatePlayIcons() {
 }
 
 function toggleRadioStream() {
+  if (!audioEl) return;
   if (state.isPlaying) {
     audioEl.pause();
-    audioEl.src = "";
+    audioEl.removeAttribute("src");
+    audioEl.load();
     state.isPlaying = false;
     updatePlayIcons();
     return;
   }
-  audioEl.src = state.settings.streamUrl;
+
+  const streamUrl = (state.settings.streamUrl || "https://stream.zeno.fm/qrothx4gudetv").trim();
+  audioEl.src = streamUrl;
+  audioEl.load();
   audioEl.play().then(() => {
     state.isPlaying = true;
     updatePlayIcons();
   }).catch(() => {
-    showToast("Clique novamente para iniciar a transmissão ao vivo.");
+    state.isPlaying = false;
+    updatePlayIcons();
+    showToast("Não foi possível iniciar o áudio. Verifique o link do streaming no painel.");
   });
 }
 
 async function fetchTrackArtwork(query) {
   try {
-    const res = await fetch(`[https://itunes.apple.com/search?term=$](https://itunes.apple.com/search?term=$){encodeURIComponent(query)}&media=music&limit=1`);
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=1`);
     const data = await res.json();
     if (data.results && data.results.length > 0 && data.results[0].artworkUrl100) {
       return data.results[0].artworkUrl100.replace("100x100", "600x600");
@@ -119,17 +132,18 @@ async function applyRdsMetadata(streamTitle) {
   const cover = await fetchTrackArtwork(streamTitle);
   state.currentTrack = { artist, title, cover };
 
-  document.getElementById("rdsArtist").textContent = artist;
-  document.getElementById("rdsTitle").textContent = title;
-  document.getElementById("rdsCover").src = cover;
-
-  document.getElementById("miniArtist").textContent = artist;
-  document.getElementById("miniTitle").textContent = title;
-  document.getElementById("miniCover").src = cover;
-
-  document.getElementById("modalArtist").textContent = artist;
-  document.getElementById("modalTitle").textContent = title;
-  document.getElementById("modalCover").src = cover;
+  ["rdsArtist", "miniArtist", "modalArtist"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = artist;
+  });
+  ["rdsTitle", "miniTitle", "modalTitle"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = title;
+  });
+  ["rdsCover", "miniCover", "modalCover"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.src = cover;
+  });
 }
 
 function initRdsStream() {
@@ -150,11 +164,12 @@ function initRdsStream() {
 
 async function fetchMuriaeWeather() {
   try {
-    const url = `[https://api.open-meteo.com/v1/forecast?latitude=$](https://api.open-meteo.com/v1/forecast?latitude=$){state.settings.latitude}&longitude=${state.settings.longitude}&current_weather=true`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${state.settings.latitude}&longitude=${state.settings.longitude}&current_weather=true`;
     const res = await fetch(url);
     const data = await res.json();
     if (data.current_weather && typeof data.current_weather.temperature === "number") {
-      document.getElementById("muriaeTemp").textContent = `${Math.round(data.current_weather.temperature)}°`;
+      const tempEl = document.getElementById("muriaeTemp");
+      if (tempEl) tempEl.textContent = `${Math.round(data.current_weather.temperature)}°`;
     }
   } catch (e) {}
 }
@@ -162,8 +177,8 @@ async function fetchMuriaeWeather() {
 function voteCurrentTrack(type) {
   const likeBtn = document.getElementById("likeTrackBtn");
   const dislikeBtn = document.getElementById("dislikeTrackBtn");
-  likeBtn.classList.toggle("active", type === "like");
-  dislikeBtn.classList.toggle("active", type === "dislike");
+  if (likeBtn) likeBtn.classList.toggle("active", type === "like");
+  if (dislikeBtn) dislikeBtn.classList.toggle("active", type === "dislike");
 
   db.collection("track_votes").add({
     type,
@@ -231,7 +246,7 @@ function renderArtists() {
   if (!el) return;
   const list = [...state.artists].sort((a, b) => (a.order || 0) - (b.order || 0));
   el.innerHTML = list.map(a => `
-    <div class="artist-item" onclick="searchByTerm('${a.name.replace(/'/g, "")}')">
+    <div class="artist-item" onclick="searchByTerm('${(a.name || "").replace(/'/g, "")}')">
       <div class="artist-ring">
         <img src="${a.image}" alt="${a.name}">
       </div>
@@ -258,94 +273,7 @@ function parseRssItems(xmlText) {
     const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : Date.now() - index * 60000;
     const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
 
-    const rawDesc =
-      node.querySelector("description, summary, content\\:encoded")?.textContent || "";
-    const tempDiv = document.createElement("div");
-    tempDiv.innerHTML = rawDesc;
-    const plainText = (tempDiv.textContent || "").trim();
-
-    const mediaNode =
-      node.querySelector("enclosure[url], media\\:content[url], media\\:thumbnail[url]");
-    const imgMatch = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
-    const image =
-      mediaNode?.getAttribute("url") ||
-      (imgMatch && imgMatch[1]) ||
-      state.settings.logoUrl;
-
-    const dateLabel = pubDateRaw
-      ? new Date(createdAt).toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric"
-        })
-      : "RSS";
-
-    return {
-      id: `rss-${index}-${createdAt}`,
-      section: "ultimas",
-      featured: false,
-      badge: state.settings.rssSourceLabel || "LIMEIRA NEWS",
-      title: title || "Matéria Limeira News",
-      subtitle: plainText.slice(0, 160),
-      content: plainText,
-      image,
-      dateLabel,
-      createdAt,
-      externalUrl: rawLink,
-      isRss: true
-    };
-  }).filter(item => Boolean(item.title));
-}
-
-async function fetchRssNews() {
-  if (!state.settings.enableRssNews || !state.settings.rssUrl) {
-    state.rssNews = [];
-    renderNewsSections();
-    return;
-  }
-
-  const targetUrl = state.settings.rssUrl;
-  const endpoints = [
-    targetUrl,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
-  ];
-
-  for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(endpoint);
-      if (!response.ok) continue;
-      const xmlText = await response.text();
-      if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
-        state.rssNews = parseRssItems(xmlText);
-        renderNewsSections();
-        return;
-      }
-    } catch (e) {}
-  }
-
-  state.rssNews = [];
-  renderNewsSections();
-}
-function parseRssItems(xmlText) {
-  const parser = new DOMParser();
-  const xmlDoc = parser.parseFromString(xmlText, "application/xml");
-  const items = Array.from(xmlDoc.querySelectorAll("item, entry"));
-
-  return items.map((node, index) => {
-    const title = (node.querySelector("title")?.textContent || "").trim();
-    const rawLink = (
-      node.querySelector("link")?.textContent ||
-      node.querySelector("link")?.getAttribute("href") ||
-      ""
-    ).trim();
-    const pubDateRaw = (
-      node.querySelector("pubDate, published, updated")?.textContent || ""
-    ).trim();
-    const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : Date.now() - index * 60000;
-    const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
-
-    const rawDesc =
-      node.querySelector("description, summary")?.textContent || "";
+    const rawDesc = node.querySelector("description, summary")?.textContent || "";
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = rawDesc;
     const plainText = (tempDiv.textContent || "").trim();
@@ -386,16 +314,16 @@ function parseRssItems(xmlText) {
 }
 
 async function fetchRssNews() {
-  if (!state.settings.enableRssNews || !state.settings.rssUrl) {
+  const targetUrl = state.settings.rssUrl || "https://www.limeiranews.com/blog-feed.xml";
+  if (state.settings.enableRssNews === false || !targetUrl) {
     state.rssNews = [];
     renderNewsSections();
     return;
   }
 
-  const targetUrl = state.settings.rssUrl;
   const endpoints = [
-    targetUrl,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+    targetUrl
   ];
 
   for (const endpoint of endpoints) {
@@ -502,7 +430,7 @@ function renderLaunch() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             <span>VER CLIPE</span>
           </button>
-          <a href="${l.channelUrl || "[https://youtube.com/@radartvmg](https://youtube.com/@radartvmg)"}" target="_blank" rel="noopener" class="btn-outline-white">SEGUIR CANAL</a>
+          <a href="${l.channelUrl || "https://youtube.com/@radartvmg"}" target="_blank" rel="noopener" class="btn-outline-white">SEGUIR CANAL</a>
         </div>
       </div>
     </div>
@@ -552,47 +480,57 @@ function renderSchedule() {
   const next1 = list[(currentIndex + 1) % list.length];
   const next2 = list[(currentIndex + 2) % list.length];
 
-  document.getElementById("currentHostBigImg").src = current.hostImage;
+  const hostImg = document.getElementById("currentHostBigImg");
+  if (hostImg) hostImg.src = current.hostImage;
 
-  document.getElementById("onAirBox").innerHTML = `
-    <div class="on-air-card">
-      <div class="on-air-time-col">
-        <div class="on-air-badge">NO AR</div>
-        <div class="on-air-hours">${current.startTime.replace(":", "h")} às ${current.endTime.replace(":", "h")}</div>
-      </div>
-      <div class="on-air-desc-col">
-        <h3>${current.title}</h3>
-        <p>${current.description}</p>
-      </div>
-      <div class="on-air-host-col">
-        <img src="${current.hostImage}" alt="${current.host}">
-        <span>${current.host}</span>
-      </div>
-    </div>
-  `;
-
-  document.getElementById("nextShowsList").innerHTML = [next1, next2].map(item => `
-    <div class="next-show-row">
-      <div class="next-show-left">
-        <span class="next-show-time">${item.startTime.replace(":", "h")}</span>
-        <span class="next-show-name">${item.title}</span>
-      </div>
-      <span class="next-show-host">${item.host}</span>
-    </div>
-  `).join("");
-
-  document.getElementById("fullScheduleModalList").innerHTML = list.map(item => `
-    <div class="next-show-row">
-      <div class="next-show-left">
-        <span class="next-show-time">${item.startTime} - ${item.endTime}</span>
-        <div>
-          <div class="next-show-name">${item.title}</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">${item.description}</div>
+  const onAirBox = document.getElementById("onAirBox");
+  if (onAirBox) {
+    onAirBox.innerHTML = `
+      <div class="on-air-card">
+        <div class="on-air-time-col">
+          <div class="on-air-badge">NO AR</div>
+          <div class="on-air-hours">${current.startTime.replace(":", "h")} às ${current.endTime.replace(":", "h")}</div>
+        </div>
+        <div class="on-air-desc-col">
+          <h3>${current.title}</h3>
+          <p>${current.description}</p>
+        </div>
+        <div class="on-air-host-col">
+          <img src="${current.hostImage}" alt="${current.host}">
+          <span>${current.host}</span>
         </div>
       </div>
-      <span class="next-show-host">${item.host}</span>
-    </div>
-  `).join("");
+    `;
+  }
+
+  const nextList = document.getElementById("nextShowsList");
+  if (nextList) {
+    nextList.innerHTML = [next1, next2].map(item => `
+      <div class="next-show-row">
+        <div class="next-show-left">
+          <span class="next-show-time">${item.startTime.replace(":", "h")}</span>
+          <span class="next-show-name">${item.title}</span>
+        </div>
+        <span class="next-show-host">${item.host}</span>
+      </div>
+    `).join("");
+  }
+
+  const modalList = document.getElementById("fullScheduleModalList");
+  if (modalList) {
+    modalList.innerHTML = list.map(item => `
+      <div class="next-show-row">
+        <div class="next-show-left">
+          <span class="next-show-time">${item.startTime} - ${item.endTime}</span>
+          <div>
+            <div class="next-show-name">${item.title}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">${item.description}</div>
+          </div>
+        </div>
+        <span class="next-show-host">${item.host}</span>
+      </div>
+    `).join("");
+  }
 }
 
 function renderFeed() {
@@ -615,46 +553,64 @@ function applySettingsToDom() {
     const el = document.getElementById(id);
     if (el && s.logoUrl) el.src = s.logoUrl;
   });
-  document.getElementById("barState").textContent = s.stateUf || "MG";
-  document.getElementById("barCityFreq").textContent = s.cityLabel || "87.9 FM - MURIAÉ";
-  document.getElementById("maniacosHeading").textContent = s.promoClubTitle || "Radar Maníacos";
-  document.getElementById("maniacosSub").textContent = s.promoClubSubtitle || "";
-  document.getElementById("feedHandleLink").textContent = s.instagramHandle || "@radartvmg";
-  document.getElementById("feedHandleLink").href = s.instagramUrl;
-  document.getElementById("footerIgLink").href = s.instagramUrl;
-  document.getElementById("footerYtLink").href = s.youtubeUrl;
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val !== undefined) el.textContent = val;
+  };
+  setText("barState", s.stateUf || "MG");
+  setText("barCityFreq", s.cityLabel || "87.9 FM - MURIAÉ");
+  setText("maniacosHeading", s.promoClubTitle || "Radar Maníacos");
+  setText("maniacosSub", s.promoClubSubtitle || "");
+  setText("feedHandleLink", s.instagramHandle || "@radartvmg");
+
+  const feedLink = document.getElementById("feedHandleLink");
+  if (feedLink) feedLink.href = s.instagramUrl;
+  const igLink = document.getElementById("footerIgLink");
+  if (igLink) igLink.href = s.instagramUrl;
+  const ytLink = document.getElementById("footerYtLink");
+  if (ytLink) ytLink.href = s.youtubeUrl;
 
   const waClean = (s.whatsapp || "32985109726").replace(/\D/g, "");
-  const waHref = `[https://wa.me/55$](https://wa.me/55$){waClean}`;
-  document.getElementById("footerWaLink").href = waHref;
-  document.getElementById("footerWaLink").textContent = `(${waClean.slice(0, 2)}) ${waClean.slice(2, 7)}-${waClean.slice(7)}`;
-  document.getElementById("footerCommPhone").textContent = s.phoneCommercial;
-  document.getElementById("footerAdminPhone").textContent = s.phoneAdmin;
-  document.getElementById("footerAddr1").textContent = s.addressLine1;
-  document.getElementById("footerAddr2").textContent = s.addressLine2;
+  const waHref = `https://wa.me/55${waClean}`;
+  const waLink = document.getElementById("footerWaLink");
+  if (waLink) {
+    waLink.href = waHref;
+    waLink.textContent = `(${waClean.slice(0, 2)}) ${waClean.slice(2, 7)}-${waClean.slice(7)}`;
+  }
+  setText("footerCommPhone", s.phoneCommercial);
+  setText("footerAdminPhone", s.phoneAdmin);
+  setText("footerAddr1", s.addressLine1);
+  setText("footerAddr2", s.addressLine2);
 
   if (s.appUrl) {
-    document.getElementById("appQrImg").src = `[https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=$](https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=$){encodeURIComponent(s.appUrl)}`;
-    document.getElementById("appWebLink1").href = s.appUrl;
-    document.getElementById("appWebLink2").href = s.appUrl;
+    const qrImg = document.getElementById("appQrImg");
+    if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=${encodeURIComponent(s.appUrl)}`;
+    const link1 = document.getElementById("appWebLink1");
+    if (link1) link1.href = s.appUrl;
+    const link2 = document.getElementById("appWebLink2");
+    if (link2) link2.href = s.appUrl;
   }
 }
 
 function searchByTerm(term) {
   openModal("searchModal");
   const input = document.getElementById("searchInput");
-  input.value = term;
-  runSearch(term);
+  if (input) {
+    input.value = term;
+    runSearch(term);
+  }
 }
 
 function runSearch(term) {
   const q = term.trim().toLowerCase();
   const box = document.getElementById("searchResults");
+  if (!box) return;
   if (!q) {
     box.innerHTML = "";
     return;
   }
-  const matches = state.news.filter(n =>
+  const pool = [...state.news, ...(state.rssNews || [])];
+  const matches = pool.filter(n =>
     (n.title || "").toLowerCase().includes(q) ||
     (n.subtitle || "").toLowerCase().includes(q)
   );
@@ -663,7 +619,7 @@ function runSearch(term) {
     return;
   }
   box.innerHTML = matches.map(m => `
-    <a href="noticia.html?id=${m.id}" class="news-side-item">
+    <a href="${getArticleHref(m)}" ${getArticleTargetAttr(m)} class="news-side-item">
       <img class="news-side-thumb" src="${m.image}" alt="${m.title}">
       <div>
         <div class="news-side-kicker">${m.badge || "NOTÍCIA"}</div>
@@ -680,8 +636,6 @@ function bindFirestoreRealtime() {
       applySettingsToDom();
       initRdsStream();
       fetchRssNews();
-    }
-  });
     }
   });
 
@@ -732,58 +686,49 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("scroll", () => {
     const header = document.getElementById("siteHeader");
     const mini = document.getElementById("stickyMiniPlayer");
-    if (window.scrollY > 60) {
-      header.classList.add("scrolled");
-    } else {
-      header.classList.remove("scrolled");
-    }
-    if (window.scrollY > 520) {
-      mini.classList.add("visible");
-    } else {
-      mini.classList.remove("visible");
-    }
+    if (header) header.classList.toggle("scrolled", window.scrollY > 60);
+    if (mini) mini.classList.toggle("visible", window.scrollY > 520);
   });
 
-  document.getElementById("mainPlayBtn").addEventListener("click", toggleRadioStream);
-  document.getElementById("miniPlayBtn").addEventListener("click", toggleRadioStream);
-  document.getElementById("modalPlayBtn").addEventListener("click", toggleRadioStream);
-  document.getElementById("openStudioPlayerBtn").addEventListener("click", openStudioModal);
-  document.getElementById("openFullScheduleBtn").addEventListener("click", () => openModal("scheduleModal"));
-  document.getElementById("openSearchBtn").addEventListener("click", () => {
+  document.getElementById("mainPlayBtn")?.addEventListener("click", toggleRadioStream);
+  document.getElementById("miniPlayBtn")?.addEventListener("click", toggleRadioStream);
+  document.getElementById("modalPlayBtn")?.addEventListener("click", toggleRadioStream);
+  document.getElementById("openStudioPlayerBtn")?.addEventListener("click", openStudioModal);
+  document.getElementById("openFullScheduleBtn")?.addEventListener("click", () => openModal("scheduleModal"));
+  document.getElementById("openSearchBtn")?.addEventListener("click", () => {
     openModal("searchModal");
-    setTimeout(() => document.getElementById("searchInput").focus(), 100);
+    setTimeout(() => document.getElementById("searchInput")?.focus(), 100);
   });
-  document.getElementById("mobileMenuBtn").addEventListener("click", () => openModal("mobileNavModal"));
+  document.getElementById("mobileMenuBtn")?.addEventListener("click", () => openModal("mobileNavModal"));
+  document.getElementById("searchInput")?.addEventListener("input", e => runSearch(e.target.value));
 
-  document.getElementById("searchInput").addEventListener("input", e => runSearch(e.target.value));
-
-  document.getElementById("volumeSlider").addEventListener("input", e => {
-    audioEl.volume = parseFloat(e.target.value);
-  });
-
-  document.getElementById("likeTrackBtn").addEventListener("click", () => voteCurrentTrack("like"));
-  document.getElementById("dislikeTrackBtn").addEventListener("click", () => voteCurrentTrack("dislike"));
-
-  document.getElementById("artistsPrevBtn").addEventListener("click", () => {
-    document.getElementById("artistsTrack").scrollBy({ left: -360, behavior: "smooth" });
-  });
-  document.getElementById("artistsNextBtn").addEventListener("click", () => {
-    document.getElementById("artistsTrack").scrollBy({ left: 360, behavior: "smooth" });
+  document.getElementById("volumeSlider")?.addEventListener("input", e => {
+    if (audioEl) audioEl.volume = parseFloat(e.target.value);
   });
 
-  document.getElementById("fontPlusBtn").addEventListener("click", () => {
+  document.getElementById("likeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("like"));
+  document.getElementById("dislikeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("dislike"));
+
+  document.getElementById("artistsPrevBtn")?.addEventListener("click", () => {
+    document.getElementById("artistsTrack")?.scrollBy({ left: -360, behavior: "smooth" });
+  });
+  document.getElementById("artistsNextBtn")?.addEventListener("click", () => {
+    document.getElementById("artistsTrack")?.scrollBy({ left: 360, behavior: "smooth" });
+  });
+
+  document.getElementById("fontPlusBtn")?.addEventListener("click", () => {
     state.fontScale = Math.min(1.2, state.fontScale + 0.05);
     document.documentElement.style.setProperty("--font-scale", state.fontScale);
   });
-  document.getElementById("fontMinusBtn").addEventListener("click", () => {
+  document.getElementById("fontMinusBtn")?.addEventListener("click", () => {
     state.fontScale = Math.max(0.9, state.fontScale - 0.05);
     document.documentElement.style.setProperty("--font-scale", state.fontScale);
   });
-  document.getElementById("contrastBtn").addEventListener("click", () => {
+  document.getElementById("contrastBtn")?.addEventListener("click", () => {
     document.documentElement.classList.toggle("high-contrast");
   });
 
-  document.getElementById("maniacosForm").addEventListener("submit", async e => {
+  document.getElementById("maniacosForm")?.addEventListener("submit", async e => {
     e.preventDefault();
     const email = document.getElementById("leadEmail").value.trim();
     const phone = document.getElementById("leadPhone").value.trim();
