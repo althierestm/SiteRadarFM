@@ -1264,7 +1264,6 @@ html.high-contrast .player-bar {
   margin-top: 3px;
 }
 
-/* Live Schedule Section */
 .schedule-split {
   display: grid;
   grid-template-columns: 340px 1fr;
@@ -1274,13 +1273,21 @@ html.high-contrast .player-bar {
 }
 
 .host-circle-wrap {
+  --host-progress: 0%;
   width: 310px;
   height: 310px;
   margin: 0 auto;
   border-radius: 50%;
   padding: 12px;
-  background: linear-gradient(135deg, #0524a2 0%, #3b82f6 55%, #1e37d9 100%);
+  background: conic-gradient(
+    from -90deg,
+    #1e37d9 0%,
+    #3b82f6 var(--host-progress),
+    rgba(5, 36, 162, 0.14) var(--host-progress),
+    rgba(5, 36, 162, 0.14) 100%
+  );
   box-shadow: var(--shadow-lg);
+  transition: background 0.35s linear;
 }
 
 .host-circle-wrap img {
