@@ -17,7 +17,7 @@ const RADAR_CONFIG = {
     cityLabel: "87.9 FM - MURIAÉ",
     latitude: -21.1306,
     longitude: -42.3663,
-    logoUrl: "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true",
+    logoUrl: "https://radarfm.vercel.app/Logo/logo%20RadarFM.png",
     streamUrl: "https://stream.zeno.fm/qrothx4gudetv",
     rdsUrl: "https://api.zeno.fm/mounts/metadata/subscribe/d42wceognggtv",
     imgbbApiKey: "",
