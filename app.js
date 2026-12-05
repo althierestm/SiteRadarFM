@@ -1,3 +1,6 @@
+news: [...DEFAULT_CONTENT.news],
+  rssNews: [],
+  launch: { ...DEFAULT_CONTENT.launch },
 firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
@@ -324,16 +327,117 @@ async function fetchRssNews() {
   state.rssNews = [];
   renderNewsSections();
 }
+function parseRssItems(xmlText) {
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlText, "application/xml");
+  const items = Array.from(xmlDoc.querySelectorAll("item, entry"));
+
+  return items.map((node, index) => {
+    const title = (node.querySelector("title")?.textContent || "").trim();
+    const rawLink = (
+      node.querySelector("link")?.textContent ||
+      node.querySelector("link")?.getAttribute("href") ||
+      ""
+    ).trim();
+    const pubDateRaw = (
+      node.querySelector("pubDate, published, updated")?.textContent || ""
+    ).trim();
+    const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : Date.now() - index * 60000;
+    const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
+
+    const rawDesc =
+      node.querySelector("description, summary")?.textContent || "";
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = rawDesc;
+    const plainText = (tempDiv.textContent || "").trim();
+
+    const mediaNode =
+      node.querySelector("enclosure[url]") ||
+      node.getElementsByTagName("media:content")[0] ||
+      node.getElementsByTagName("media:thumbnail")[0];
+    const imgMatch = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
+    const image =
+      mediaNode?.getAttribute("url") ||
+      (imgMatch && imgMatch[1]) ||
+      state.settings.logoUrl;
+
+    const dateLabel = pubDateRaw
+      ? new Date(createdAt).toLocaleDateString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric"
+        })
+      : "Limeira News";
+
+    return {
+      id: `rss-${index}-${createdAt}`,
+      section: "ultimas",
+      featured: false,
+      badge: state.settings.rssSourceLabel || "LIMEIRA NEWS",
+      title: title || "Matéria Limeira News",
+      subtitle: plainText.slice(0, 160),
+      content: plainText,
+      image,
+      dateLabel,
+      createdAt,
+      externalUrl: rawLink,
+      isRss: true
+    };
+  }).filter(item => Boolean(item.title));
+}
+
+async function fetchRssNews() {
+  if (!state.settings.enableRssNews || !state.settings.rssUrl) {
+    state.rssNews = [];
+    renderNewsSections();
+    return;
+  }
+
+  const targetUrl = state.settings.rssUrl;
+  const endpoints = [
+    targetUrl,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+  ];
+
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint);
+      if (!response.ok) continue;
+      const xmlText = await response.text();
+      if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
+        state.rssNews = parseRssItems(xmlText);
+        renderNewsSections();
+        return;
+      }
+    } catch (e) {}
+  }
+
+  state.rssNews = [];
+  renderNewsSections();
+}
+
+function getArticleHref(item) {
+  if (item.isRss && item.externalUrl) return item.externalUrl;
+  return `noticia.html?id=${item.id}`;
+}
+
+function getArticleTargetAttr(item) {
+  return item.isRss && item.externalUrl ? `target="_blank" rel="noopener"` : "";
+}
+
 function renderNewsSections() {
-  const sorted = [...state.news].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const ultimas = sorted.filter(n => n.section === "ultimas" || !n.section);
-  const heroNews = ultimas.find(n => n.featured) || ultimas[0];
-  const sideNews = ultimas.filter(n => n.id !== (heroNews && heroNews.id)).slice(0, 4);
+  const combinedUltimas = [
+    ...state.news.filter(n => n.section === "ultimas" || !n.section),
+    ...(state.rssNews || [])
+  ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const heroNews = combinedUltimas.find(n => n.featured) || combinedUltimas[0];
+  const sideNews = combinedUltimas.filter(n => n.id !== (heroNews && heroNews.id)).slice(0, 4);
 
   const latestWrap = document.getElementById("latestNewsWrap");
   if (latestWrap && heroNews) {
     latestWrap.innerHTML = `
-      <a href="noticia.html?id=${heroNews.id}" class="news-hero-card">
+      <a href="${getArticleHref(heroNews)}" ${getArticleTargetAttr(heroNews)} class="news-hero-card">
         <img src="${heroNews.image}" alt="${heroNews.title}">
         <div class="news-hero-grad"></div>
         <div class="news-hero-body">
@@ -343,7 +447,7 @@ function renderNewsSections() {
       </a>
       <div class="news-side-list">
         ${sideNews.map(item => `
-          <a href="noticia.html?id=${item.id}" class="news-side-item">
+          <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
             <img class="news-side-thumb" src="${item.image}" alt="${item.title}">
             <div>
               <div class="news-side-kicker">${item.badge || "NOTÍCIAS"}</div>
@@ -356,7 +460,9 @@ function renderNewsSections() {
     `;
   }
 
-  const musicList = sorted.filter(n => n.section === "musica").slice(0, 8);
+  const sortedAll = [...state.news].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const musicList = sortedAll.filter(n => n.section === "musica").slice(0, 8);
   const musicGrid = document.getElementById("musicNewsGrid");
   if (musicGrid) {
     musicGrid.innerHTML = musicList.map(item => `
@@ -367,7 +473,7 @@ function renderNewsSections() {
     `).join("");
   }
 
-  const instList = sorted.filter(n => n.section === "institucional").slice(0, 4);
+  const instList = sortedAll.filter(n => n.section === "institucional").slice(0, 4);
   const instGrid = document.getElementById("institutionalNewsGrid");
   if (instGrid) {
     instGrid.innerHTML = instList.map(item => `
@@ -574,6 +680,9 @@ function bindFirestoreRealtime() {
       state.settings = { ...state.settings, ...doc.data() };
       applySettingsToDom();
       initRdsStream();
+      fetchRssNews();
+    }
+  });
     }
   });
 
@@ -615,6 +724,9 @@ document.addEventListener("DOMContentLoaded", () => {
   renderSchedule();
   renderFeed();
   fetchMuriaeWeather();
+  fetchMuriaeWeather();
+  fetchRssNews();
+  initRdsStream();
   initRdsStream();
   bindFirestoreRealtime();
 
