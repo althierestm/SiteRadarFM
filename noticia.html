@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Notícia — Radar FM 87.9 Muriaé</title>
-  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
-  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
-  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap)" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
   <header class="site-header solid">
     <div class="container header-inner">
       <a href="index.html" class="brand-logo">
-        <img src="[https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true](https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true)" alt="Radar FM 87.9">
+        <img src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
       </a>
       <nav class="main-nav">
         <a href="index.html">INÍCIO</a>
@@ -55,8 +55,8 @@
     </div>
   </footer>
 
-  <script src="[https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js)"></script>
-  <script src="[https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js)"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="config.js"></script>
   <script>
     firebase.initializeApp(RADAR_CONFIG.firebase);
@@ -83,7 +83,7 @@
         ${article.subtitle ? `<p class="article-subtitle">${article.subtitle}</p>` : ""}
         <div class="article-meta-bar">
           <span>Redação Radar FM 87.9 Muriaé — ${article.dateLabel || "Publicado"}</span>
-          <a href="[https://api.whatsapp.com/send?text=$](https://api.whatsapp.com/send?text=$){shareText}%20${shareUrl}" target="_blank" rel="noopener" class="btn-royal-pill" style="padding:7px 16px;font-size:0.7rem">COMPARTILHAR NO WHATSAPP</a>
+          <a href="https://api.whatsapp.com/send?text=$){shareText}%20${shareUrl}" target="_blank" rel="noopener" class="btn-royal-pill" style="padding:7px 16px;font-size:0.7rem">COMPARTILHAR NO WHATSAPP</a>
         </div>
         <img class="article-hero-img" src="${article.image}" alt="${article.title}">
         <div class="article-body">${paragraphs}</div>
