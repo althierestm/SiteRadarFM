@@ -724,9 +724,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderSchedule();
   renderFeed();
   fetchMuriaeWeather();
-  fetchMuriaeWeather();
   fetchRssNews();
-  initRdsStream();
   initRdsStream();
   bindFirestoreRealtime();
 
