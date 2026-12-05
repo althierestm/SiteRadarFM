@@ -1,3 +1,10 @@
+const RADAR_STUDIO_CONFIG = {
+  studioVideoUrl: "https://www.image2url.com/r2/default/videos/1796496207566-22130cbb-38de-4996-bb5c-fe2253929ebd.mkv",
+  studioVideoType: "video/x-matroska",
+  watermarkLogoUrl: "https://radarfm.vercel.app/Logo/logo%20RadarFM.png",
+  watermarkAlt: "Radar FM 87.9"
+};
+
 const RADAR_CONFIG = {
   firebase: {
     apiKey: "AIzaSyBQG_U55fWJKP_rHTenzMsZojz9KtO5zgU",
@@ -15,9 +22,11 @@ const RADAR_CONFIG = {
     stationName: "Radar FM 87.9",
     stateUf: "MG",
     cityLabel: "87.9 FM - MURIAÉ",
+    cnpj: "60.433.298/0001-55",
     latitude: -21.1306,
     longitude: -42.3663,
-    logoUrl: "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true",
+    logoUrl: "https://radarfm.vercel.app/Logo/logo%20RadarFM.png",
+    footerLogoUrl: "https://radarfm.vercel.app/Logo/logo%20RadarFM.png",
     streamUrl: "https://stream.zeno.fm/qrothx4gudetv",
     rdsUrl: "https://api.zeno.fm/mounts/metadata/subscribe/d42wceognggtv",
     imgbbApiKey: "",
