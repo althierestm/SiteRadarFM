@@ -32,10 +32,10 @@ const RADAR_CONFIG = {
     addressLine2: "João XXIII - Muriaé/MG",
     aboutText: "A Radar FM 87.9 é a rádio que conecta Muriaé e toda a Zona da Mata Mineira com os maiores sucessos da música sertaneja, pop, hits nacionais, promoções exclusivas e jornalismo local de credibilidade.",
     promoClubTitle: "Radar Maníacos",
-    promoClubSubtitle: "Cadastre-se e concorra diariamente aos prêmios exclusivos, ingressos e kits oficiais da Radar FM 87.9."
+    promoClubSubtitle: "Cadastre-se e concorra diariamente aos prêmios exclusivos, ingressos e kits oficiais da Radar FM 87.9.",
     rssUrl: "https://www.limeiranews.com/blog-feed.xml",
     rssSourceLabel: "LIMEIRA NEWS",
-    enableRssNews: true,
+    enableRssNews: true
   }
 };
 
