@@ -19,7 +19,7 @@
       </a>
 
       <nav class="main-nav" aria-label="Navegação Principal">
-        <a href="#ao-vivo" onclick="openStudioModal(); return false;">AO VIVO</a>
+        <a href="#estudioAoVivoSection" onclick="openStudioLiveTab(); return false;">AO VIVO</a>
         <a href="#promocoes">PROMOÇÕES</a>
         <a href="#noticias">NOTÍCIAS</a>
         <a href="#musica">MÚSICA</a>
@@ -71,7 +71,7 @@
         </div>
       </div>
 
-      <button class="open-player-btn" id="openStudioPlayerBtn">ABRIR PLAYER</button>
+      <button type="button" class="open-player-btn" id="openStudioPlayerBtn">ESTÚDIO AO VIVO</button>
 
       <div class="now-playing-box">
         <div class="vote-btns">
@@ -83,17 +83,75 @@
           </button>
         </div>
         <div class="track-meta">
-          <div class="track-artist" id="rdsArtist">RADAR FM 87.9</div>
-          <div class="track-title" id="rdsTitle">A RÁDIO DE MURIAÉ</div>
+          <div class="track-artist rds-marquee-box" id="rdsArtistBox">
+            <span class="rds-marquee-text" id="rdsArtist">RADAR FM 87.9</span>
+          </div>
+          <div class="track-title rds-marquee-box" id="rdsTitleBox">
+            <span class="rds-marquee-text" id="rdsTitle">A RÁDIO DE MURIAÉ</span>
+          </div>
         </div>
-        <img class="track-cover" id="rdsCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png " alt="Capa da Música">
+        <img class="track-cover" id="rdsCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Capa da Música">
+      </div>
+    </div>
+  </div>
+
+  <div class="container studio-live-section" id="estudioAoVivoSection" aria-label="Estúdio ao vivo">
+    <div class="studio-live-panel">
+      <div class="studio-top-bar">
+        <div class="live-dot-row"><span class="live-dot"></span><span>ESTÚDIO RADAR FM 87.9</span></div>
+        <button type="button" class="studio-close-btn" onclick="closeStudioLiveTab()">Fechar Estúdio</button>
+      </div>
+
+      <div class="studio-frame-wrap">
+        <video
+          id="radarStudioVideo"
+          class="studio-clean-video"
+          autoplay
+          loop
+          muted
+          playsinline
+          disablePictureInPicture
+          controlsList="nodownload noplaybackrate"
+        ></video>
+
+        <img
+          id="radarStudioWatermark"
+          class="studio-corner-logo"
+          src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png"
+          alt="Radar FM 87.9"
+        />
+
+        <div class="studio-live-badge" aria-label="Transmissão ao vivo">
+          <span class="studio-live-dot"></span>
+          <span>AO VIVO</span>
+        </div>
+      </div>
+
+      <div class="studio-bottom-bar">
+        <div class="studio-meta-col">
+          <span class="studio-program-name" id="studioCurrentProgram">Programação Radar FM</span>
+          <div class="rds-marquee-box studio-rds-line" id="studioRdsBox">
+            <strong class="rds-marquee-text" id="studioCurrentRds">RADAR FM 87.9 — A RÁDIO DE MURIAÉ</strong>
+          </div>
+        </div>
+
+        <div class="studio-actions-col">
+          <button type="button" class="studio-action-btn" id="studioLikeBtn" aria-label="Curtir música">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+            <span>Curtir</span>
+          </button>
+          <button type="button" class="studio-action-btn" id="studioDislikeBtn" aria-label="Não curtiu a música">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+            <span>Não curti</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
 
   <div class="sticky-mini-player" id="stickyMiniPlayer">
     <div class="mini-cover-wrap">
-      <img id="miniCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png " alt="No Ar">
+      <img id="miniCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="No Ar">
       <div class="mini-cover-grad"></div>
       <div class="mini-vote-top">
         <button onclick="voteCurrentTrack('dislike')" style="color:#ef3b3b" title="Não curti">
@@ -104,8 +162,12 @@
         </button>
       </div>
       <div class="mini-track-overlay">
-        <div class="m-art" id="miniArtist">RADAR FM 87.9</div>
-        <div class="m-song" id="miniTitle">AO VIVO</div>
+        <div class="m-art rds-marquee-box" id="miniArtistBox">
+          <span class="rds-marquee-text" id="miniArtist">RADAR FM 87.9</span>
+        </div>
+        <div class="m-song rds-marquee-box" id="miniTitleBox">
+          <span class="rds-marquee-text" id="miniTitle">AO VIVO</span>
+        </div>
       </div>
     </div>
     <div class="mini-bottom-bar">
@@ -168,10 +230,18 @@
 
   <section class="section-block">
     <div class="container">
-      <div class="section-header-center" style="text-align:left">
+      <div class="section-header-row">
         <h2 class="section-title-lg" style="font-size:1.35rem">As mais tocadas da semana</h2>
+        <div class="carousel-controls-inline">
+          <button class="circle-nav-btn" id="topHitsPrevBtn" aria-label="Músicas anteriores">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="circle-nav-btn" id="topHitsNextBtn" aria-label="Próximas músicas">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="top-hits-grid" id="topHitsGrid"></div>
+      <div class="top-hits-track" id="topHitsGrid"></div>
     </div>
   </section>
 
@@ -223,14 +293,14 @@
           <div class="app-qr-row">
             <img class="qr-box" id="appQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=https%3A%2F%2Fradar-radios-app.vercel.app%2F" alt="QR Code App Radar Rádios">
             <div class="store-badges">
-              <a href="[https://radar-radios-app.vercel.app/](https://radar-radios-app.vercel.app/)" target="_blank" rel="noopener" class="store-btn" id="appWebLink1">
+              <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink1">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
                 <div>
                   <small>Acesse agora pelo navegador</small>
                   <strong>Radar Rádios App</strong>
                 </div>
               </a>
-              <a href="[https://radar-radios-app.vercel.app/](https://radar-radios-app.vercel.app/)" target="_blank" rel="noopener" class="store-btn" id="appWebLink2">
+              <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink2">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
                 <div>
                   <small>Instale no Android e iOS</small>
@@ -279,7 +349,7 @@
     <div class="container">
       <div class="footer-grid">
         <div>
-          <img class="footer-logo" id="footerLogo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
+          <img class="footer-logo-clean" id="footerLogo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
           <div class="footer-nav-col">
             <a href="#promocoes">PROMOÇÕES</a>
             <a href="#noticias">NOTÍCIAS</a>
@@ -322,11 +392,12 @@
 
           <div class="footer-cta-row">
             <a href="https://wa.me/5532985109726?text=Ol%C3%A1%2C%20gostaria%20de%20anunciar%20na%20Radar%20FM%2087.9" target="_blank" rel="noopener" class="btn-outline-white" style="padding:10px 22px">ANUNCIE</a>
-            <button onclick="openStudioModal()" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800)">OUÇA AO VIVO</button>
+            <button onclick="openStudioLiveTab()" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800)">OUÇA AO VIVO</button>
           </div>
 
           <div class="footer-address">
             <strong>RÁDIO RADAR FM 87.9</strong><br>
+            <span id="footerCnpj">CNPJ: 60.433.298/0001-55</span><br>
             <span id="footerAddr1">Rua Francisca Madalena, 460</span><br>
             <span id="footerAddr2">João XXIII - Muriaé/MG</span>
           </div>
@@ -334,7 +405,7 @@
       </div>
 
       <div class="footer-bottom">
-        <span>Radar FM 87.9 Muriaé - MG. Todos os direitos reservados.</span>
+        <span>Radar FM 87.9 Muriaé - MG • CNPJ 60.433.298/0001-55. Todos os direitos reservados.</span>
         <a href="admin.html" style="opacity:0.65">Painel Administrativo</a>
       </div>
     </div>
@@ -346,7 +417,7 @@
       <button class="modal-close" onclick="closeModal('studioModal')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
-      <div class="live-dot-row" style="justify-content:center;margin-bottom:14px"><span class="live-dot"></span><span>ESTÚDIO AO VIVO — RADAR FM 87.9 MURIAÉ</span></div>
+      <div class="live-dot-row" style="justify-content:center;margin-bottom:14px"><span class="live-dot"></span><span>RADAR FM 87.9 MURIAÉ</span></div>
       <img class="studio-cover-lg" id="modalCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Capa">
       <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);text-transform:uppercase" id="modalArtist">RADAR FM 87.9</div>
       <h3 style="font-family:var(--font-display);font-size:1.35rem;font-weight:800;color:var(--royal-800);margin:4px 0 20px" id="modalTitle">A RÁDIO DE MURIAÉ</h3>
@@ -390,6 +461,7 @@
       <p id="aboutModalText" style="line-height:1.7;color:var(--text-main);margin-bottom:16px"></p>
       <div style="background:var(--royal-50);padding:16px;border-radius:12px;font-size:0.88rem">
         <strong>Estúdio e Sede:</strong> Rua Francisca Madalena, 460 - João XXIII, Muriaé - MG<br>
+        <strong>CNPJ:</strong> 60.433.298/0001-55<br>
         <strong>WhatsApp e Comercial:</strong> (32) 98510-9726
       </div>
     </div>
@@ -412,7 +484,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
       <div style="display:flex;flex-direction:column;gap:14px;padding-top:16px;font-family:var(--font-display);font-weight:800;color:var(--royal-800)">
-        <a href="#ao-vivo" onclick="closeModal('mobileNavModal');openStudioModal();return false;">AO VIVO</a>
+        <a href="#estudioAoVivoSection" onclick="closeModal('mobileNavModal');openStudioLiveTab();return false;">AO VIVO</a>
         <a href="#promocoes" onclick="closeModal('mobileNavModal')">PROMOÇÕES</a>
         <a href="#noticias" onclick="closeModal('mobileNavModal')">NOTÍCIAS</a>
         <a href="#musica" onclick="closeModal('mobileNavModal')">MÚSICA</a>
@@ -427,8 +499,8 @@
   <audio id="radioAudio" preload="none"></audio>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
