@@ -14,6 +14,7 @@ const state = {
   feed: [...DEFAULT_CONTENT.feed],
   currentBanner: 0,
   isPlaying: false,
+  currentProgramTitle: "Programação Radar FM",
   currentTrack: {
     artist: "RADAR FM 87.9",
     title: "A RÁDIO DE MURIAÉ",
@@ -69,6 +70,78 @@ function openYoutubeClip(url) {
   const iframe = document.getElementById("youtubeIframe");
   if (iframe) iframe.src = embedUrl;
   openModal("videoModal");
+}
+
+function applySmartMarqueeToBox(boxId) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  const track = box.querySelector(".rds-marquee-text");
+  if (!track) return;
+
+  box.classList.remove("is-scrolling");
+  track.style.removeProperty("--marquee-offset");
+  track.style.removeProperty("--marquee-duration");
+
+  const overflow = track.scrollWidth - box.clientWidth;
+  if (overflow > 4) {
+    const duration = Math.max(6, Math.round(overflow / 18) + 4);
+    track.style.setProperty("--marquee-offset", `-${overflow + 10}px`);
+    track.style.setProperty("--marquee-duration", `${duration}s`);
+    box.classList.add("is-scrolling");
+  }
+}
+
+function updateAllRdsMarquees() {
+  ["rdsArtistBox", "rdsTitleBox", "miniArtistBox", "miniTitleBox", "studioRdsBox"].forEach(applySmartMarqueeToBox);
+}
+
+function syncStudioLiveInfo() {
+  const progEl = document.getElementById("studioCurrentProgram");
+  const rdsEl = document.getElementById("studioCurrentRds");
+  if (progEl) {
+    progEl.textContent = state.currentProgramTitle || "Programação Radar FM";
+  }
+  if (rdsEl) {
+    const combined = `${state.currentTrack.artist} — ${state.currentTrack.title}`.trim();
+    rdsEl.textContent = combined;
+  }
+  applySmartMarqueeToBox("studioRdsBox");
+}
+
+function openStudioLiveTab() {
+  const section = document.getElementById("estudioAoVivoSection");
+  const videoEl = document.getElementById("radarStudioVideo");
+  const watermarkEl = document.getElementById("radarStudioWatermark");
+
+  if (watermarkEl && RADAR_STUDIO_CONFIG.watermarkLogoUrl) {
+    watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl;
+    watermarkEl.alt = RADAR_STUDIO_CONFIG.watermarkAlt || "Radar FM 87.9";
+  }
+
+  if (videoEl && RADAR_STUDIO_CONFIG.studioVideoUrl) {
+    if (videoEl.src !== RADAR_STUDIO_CONFIG.studioVideoUrl) {
+      videoEl.src = RADAR_STUDIO_CONFIG.studioVideoUrl;
+    }
+    videoEl.play().catch(() => {});
+  }
+
+  if (!state.isPlaying) {
+    toggleRadioStream();
+  }
+
+  syncStudioLiveInfo();
+
+  if (section) {
+    section.classList.add("active");
+    section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+function closeStudioLiveTab() {
+  const section = document.getElementById("estudioAoVivoSection");
+  const videoEl = document.getElementById("radarStudioVideo");
+  if (section) section.classList.remove("active");
+  if (videoEl) videoEl.pause();
 }
 
 function updatePlayIcons() {
@@ -144,6 +217,9 @@ async function applyRdsMetadata(streamTitle) {
     const el = document.getElementById(id);
     if (el) el.src = cover;
   });
+
+  syncStudioLiveInfo();
+  updateAllRdsMarquees();
 }
 
 function initRdsStream() {
@@ -177,8 +253,13 @@ async function fetchMuriaeWeather() {
 function voteCurrentTrack(type) {
   const likeBtn = document.getElementById("likeTrackBtn");
   const dislikeBtn = document.getElementById("dislikeTrackBtn");
+  const studioLikeBtn = document.getElementById("studioLikeBtn");
+  const studioDislikeBtn = document.getElementById("studioDislikeBtn");
+
   if (likeBtn) likeBtn.classList.toggle("active", type === "like");
   if (dislikeBtn) dislikeBtn.classList.toggle("active", type === "dislike");
+  if (studioLikeBtn) studioLikeBtn.classList.toggle("active", type === "like");
+  if (studioDislikeBtn) studioDislikeBtn.classList.toggle("active", type === "dislike");
 
   db.collection("track_votes").add({
     type,
@@ -439,7 +520,7 @@ function renderLaunch() {
 function renderTopHits() {
   const el = document.getElementById("topHitsGrid");
   if (!el) return;
-  const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0)).slice(0, 4);
+  const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0));
   el.innerHTML = list.map(hit => `
     <div class="hit-card">
       <img src="${hit.image}" alt="${hit.title}">
@@ -478,6 +559,9 @@ function renderSchedule() {
   const current = list[currentIndex];
   const next1 = list[(currentIndex + 1) % list.length];
   const next2 = list[(currentIndex + 2) % list.length];
+
+  state.currentProgramTitle = current.title || "Programação Radar FM";
+  syncStudioLiveInfo();
 
   const hostImg = document.getElementById("currentHostBigImg");
   if (hostImg) hostImg.src = current.hostImage;
@@ -548,10 +632,21 @@ function renderFeed() {
 
 function applySettingsToDom() {
   const s = state.settings;
-  ["headerLogo", "footerLogo", "rdsCover", "miniCover", "modalCover"].forEach(id => {
+  ["headerLogo", "rdsCover", "miniCover", "modalCover"].forEach(id => {
     const el = document.getElementById(id);
     if (el && s.logoUrl) el.src = s.logoUrl;
   });
+
+  const footerLogoEl = document.getElementById("footerLogo");
+  if (footerLogoEl) {
+    footerLogoEl.src = s.footerLogoUrl || RADAR_CONFIG.defaultSettings.footerLogoUrl;
+  }
+
+  const watermarkEl = document.getElementById("radarStudioWatermark");
+  if (watermarkEl) {
+    watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl || s.logoUrl;
+  }
+
   const setText = (id, val) => {
     const el = document.getElementById(id);
     if (el && val !== undefined) el.textContent = val;
@@ -589,6 +684,8 @@ function applySettingsToDom() {
     const link2 = document.getElementById("appWebLink2");
     if (link2) link2.href = s.appUrl;
   }
+
+  updateAllRdsMarquees();
 }
 
 function searchByTerm(term) {
@@ -679,8 +776,12 @@ document.addEventListener("DOMContentLoaded", () => {
   fetchRssNews();
   initRdsStream();
   bindFirestoreRealtime();
+  updateAllRdsMarquees();
 
   setInterval(() => stepBanner(1), 7000);
+  setInterval(renderSchedule, 60000);
+
+  window.addEventListener("resize", updateAllRdsMarquees);
 
   window.addEventListener("scroll", () => {
     const header = document.getElementById("siteHeader");
@@ -692,7 +793,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("mainPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("miniPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("modalPlayBtn")?.addEventListener("click", toggleRadioStream);
-  document.getElementById("openStudioPlayerBtn")?.addEventListener("click", openStudioModal);
+  document.getElementById("openStudioPlayerBtn")?.addEventListener("click", openStudioLiveTab);
   document.getElementById("openFullScheduleBtn")?.addEventListener("click", () => openModal("scheduleModal"));
   document.getElementById("openSearchBtn")?.addEventListener("click", () => {
     openModal("searchModal");
@@ -707,6 +808,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("likeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("like"));
   document.getElementById("dislikeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("dislike"));
+  document.getElementById("studioLikeBtn")?.addEventListener("click", () => voteCurrentTrack("like"));
+  document.getElementById("studioDislikeBtn")?.addEventListener("click", () => voteCurrentTrack("dislike"));
 
   document.getElementById("artistsPrevBtn")?.addEventListener("click", () => {
     document.getElementById("artistsTrack")?.scrollBy({ left: -360, behavior: "smooth" });
@@ -715,13 +818,24 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("artistsTrack")?.scrollBy({ left: 360, behavior: "smooth" });
   });
 
+  document.getElementById("topHitsPrevBtn")?.addEventListener("click", () => {
+    const track = document.getElementById("topHitsGrid");
+    if (track) track.scrollBy({ left: -track.clientWidth * 0.75, behavior: "smooth" });
+  });
+  document.getElementById("topHitsNextBtn")?.addEventListener("click", () => {
+    const track = document.getElementById("topHitsGrid");
+    if (track) track.scrollBy({ left: track.clientWidth * 0.75, behavior: "smooth" });
+  });
+
   document.getElementById("fontPlusBtn")?.addEventListener("click", () => {
     state.fontScale = Math.min(1.2, state.fontScale + 0.05);
     document.documentElement.style.setProperty("--font-scale", state.fontScale);
+    setTimeout(updateAllRdsMarquees, 60);
   });
   document.getElementById("fontMinusBtn")?.addEventListener("click", () => {
     state.fontScale = Math.max(0.9, state.fontScale - 0.05);
     document.documentElement.style.setProperty("--font-scale", state.fontScale);
+    setTimeout(updateAllRdsMarquees, 60);
   });
   document.getElementById("contrastBtn")?.addEventListener("click", () => {
     document.documentElement.classList.toggle("high-contrast");
