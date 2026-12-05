@@ -1,3 +1,8 @@
+const RADAR_BRAND_ASSETS = {
+  pwaIconUrl: "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png",
+  adminLogoUrl: "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png"
+};
+
 const RADAR_STUDIO_CONFIG = {
   studioVideoUrl: "https://www.image2url.com/r2/default/videos/1796496207566-22130cbb-38de-4996-bb5c-fe2253929ebd.mkv",
   studioVideoType: "video/x-matroska",
