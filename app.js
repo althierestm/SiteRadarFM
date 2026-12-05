@@ -688,7 +688,7 @@ function getProgramProgressPercent(startTime, endTime, nowMins) {
   return Math.max(0, Math.min(100, Number(pct.toFixed(2))));
 }
 
-function renderSchedule() {
+function renderSchedule(fromFirestore = false) {
   const list = [...state.schedule].sort((a, b) => (a.order || 0) - (b.order || 0));
   if (!list.length) return;
 
@@ -719,7 +719,9 @@ function renderSchedule() {
   }
 
   const hostImg = document.getElementById("currentHostBigImg");
-  if (hostImg) hostImg.src = current.hostImage;
+  if (hostImg && fromFirestore && current.hostImage && hostImg.src !== current.hostImage) {
+    hostImg.src = current.hostImage;
+  }
 
   const onAirBox = document.getElementById("onAirBox");
   if (onAirBox) {
@@ -734,7 +736,7 @@ function renderSchedule() {
           <p>${current.description}</p>
         </div>
         <div class="on-air-host-col">
-          <img src="${current.hostImage}" alt="${current.host}">
+          ${fromFirestore && current.hostImage ? `<img src="${current.hostImage}" alt="${current.host}">` : ""}
           <span>${current.host}</span>
         </div>
       </div>
@@ -907,13 +909,13 @@ function bindFirestoreRealtime() {
   });
 
   const collections = [
-    ["banners", "banners", renderBanners],
-    ["promos", "promos", renderPromos],
-    ["artists", "artists", renderArtists],
-    ["news", "news", renderNewsSections],
-    ["topHits", "topHits", renderTopHits],
-    ["schedule", "schedule", renderSchedule],
-    ["feed", "feed", renderFeed]
+    ["banners", "banners", () => renderBanners()],
+    ["promos", "promos", () => renderPromos()],
+    ["artists", "artists", () => renderArtists()],
+    ["news", "news", () => renderNewsSections()],
+    ["topHits", "topHits", () => renderTopHits()],
+    ["schedule", "schedule", () => renderSchedule(true)],
+    ["feed", "feed", () => renderFeed()]
   ];
 
   collections.forEach(([colName, stateKey, renderFn]) => {
@@ -934,7 +936,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderNewsSections();
   renderLaunch();
   renderTopHits();
-  renderSchedule();
+  renderSchedule(false);
   renderFeed();
   fetchMuriaeWeather();
   fetchRssNews();
@@ -944,7 +946,7 @@ document.addEventListener("DOMContentLoaded", () => {
   updateAllRdsMarquees();
 
   setInterval(() => stepBanner(1), 7000);
-  setInterval(renderSchedule, 60000);
+  setInterval(() => renderSchedule(true), 60000);
 
   window.addEventListener("resize", updateAllRdsMarquees);
 
