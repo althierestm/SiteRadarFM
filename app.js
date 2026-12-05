@@ -1,15 +1,14 @@
-news: [...DEFAULT_CONTENT.news],
-  rssNews: [],
-  launch: { ...DEFAULT_CONTENT.launch },
 firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
 const state = {
-  settings: { ...RADAR_CONFIG.defaultSettings },
+  
+ settings: { ...RADAR_CONFIG.defaultSettings },
   banners: [...DEFAULT_CONTENT.banners],
   promos: [...DEFAULT_CONTENT.promos],
   artists: [...DEFAULT_CONTENT.artists],
   news: [...DEFAULT_CONTENT.news],
+  rssNews: [],
   launch: { ...DEFAULT_CONTENT.launch },
   topHits: [...DEFAULT_CONTENT.topHits],
   schedule: [...DEFAULT_CONTENT.schedule],
