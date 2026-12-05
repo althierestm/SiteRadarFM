@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestão Editorial — Radar FM 87.9</title>
-  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
-  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
-  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap)" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --primary: #0524a2;
@@ -23,7 +23,6 @@
     body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); }
     button, input, select, textarea { font-family: inherit; }
 
-    /* Login Gate */
     .login-screen {
       min-height: 100vh;
       display: flex;
@@ -40,7 +39,7 @@
       padding: 36px 32px;
       box-shadow: 0 20px 45px rgba(0,0,0,0.35);
     }
-    .login-logo { width: 72px; border-radius: 12px; margin: 0 auto 16px; display: block; }
+    .login-logo { width: 84px; border-radius: 0; margin: 0 auto 16px; display: block; object-fit: contain; }
     .login-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.25rem; font-weight: 800; text-align: center; margin-bottom: 4px; }
     .login-sub { font-size: 0.82rem; color: var(--muted); text-align: center; margin-bottom: 24px; }
     .field-group { margin-bottom: 16px; }
@@ -96,7 +95,6 @@
       cursor: pointer;
     }
 
-    /* Dashboard Shell */
     .cms-layout { display: none; min-height: 100vh; }
     .cms-layout.active { display: flex; }
     .cms-sidebar {
@@ -114,7 +112,7 @@
       align-items: center;
       gap: 12px;
     }
-    .sidebar-brand img { width: 40px; border-radius: 8px; }
+    .sidebar-brand img { width: 48px; border-radius: 0; object-fit: contain; }
     .sidebar-brand strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.95rem; display: block; }
     .sidebar-brand span { font-size: 0.72rem; color: var(--muted); }
     .sidebar-nav { padding: 14px 10px; flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
@@ -167,7 +165,6 @@
 
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-    /* Modal */
     .admin-modal-bg {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 1000;
       display: none; align-items: center; justify-content: center; padding: 20px;
@@ -196,7 +193,7 @@
 
   <div class="login-screen" id="loginScreen">
     <form class="login-card" id="loginForm">
-      <img class="login-logo" src="[https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true](https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true)" alt="Radar FM 87.9">
+      <img class="login-logo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
       <h1 class="login-title">Painel Editorial</h1>
       <p class="login-sub">Radar FM 87.9 — Muriaé / MG</p>
       <div class="field-group">
@@ -214,7 +211,7 @@
   <div class="cms-layout" id="cmsLayout">
     <aside class="cms-sidebar">
       <div class="sidebar-brand">
-        <img src="[https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true](https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true)" alt="Radar FM">
+        <img src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM">
         <div>
           <strong>Radar FM 87.9</strong>
           <span>Gestão do Portal</span>
@@ -267,8 +264,8 @@
   <div class="admin-toast" id="adminToast"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js"></script>
-<script src="admin.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>
