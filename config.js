@@ -4,7 +4,7 @@ const RADAR_BRAND_ASSETS = {
 };
 
 const RADAR_STUDIO_CONFIG = {
-  studioVideoUrl: "https://www.image2url.com/r2/default/videos/1796496207566-22130cbb-38de-4996-bb5c-fe2253929ebd.mkv",
+  studioVideoUrl: "https://www.image2url.com/r2/default/videos/1796500871979-f06a2f27-fbde-492e-8dd4-b45462e06186.mp4",
   studioVideoType: "video/x-matroska",
   watermarkLogoUrl: "https://radarfm.vercel.app/Logo/logo%20RadarFM.png",
   watermarkAlt: "Radar FM 87.9"
