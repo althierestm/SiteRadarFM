@@ -4,6 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestão Editorial — Radar FM 87.9</title>
+  <link rel="icon" type="image/png" sizes="512x512" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
+  <link rel="shortcut icon" type="image/png" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
+  <link rel="apple-touch-icon" sizes="512x512" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0524a2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
@@ -39,7 +44,7 @@
       padding: 36px 32px;
       box-shadow: 0 20px 45px rgba(0,0,0,0.35);
     }
-    .login-logo { width: 84px; border-radius: 0; margin: 0 auto 16px; display: block; object-fit: contain; }
+    .login-logo { width: 92px; height: 92px; border-radius: 18px; margin: 0 auto 16px; display: block; object-fit: cover; }
     .login-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.25rem; font-weight: 800; text-align: center; margin-bottom: 4px; }
     .login-sub { font-size: 0.82rem; color: var(--muted); text-align: center; margin-bottom: 24px; }
     .field-group { margin-bottom: 16px; }
@@ -112,7 +117,7 @@
       align-items: center;
       gap: 12px;
     }
-    .sidebar-brand img { width: 48px; border-radius: 0; object-fit: contain; }
+    .sidebar-brand img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
     .sidebar-brand strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.95rem; display: block; }
     .sidebar-brand span { font-size: 0.72rem; color: var(--muted); }
     .sidebar-nav { padding: 14px 10px; flex: 1; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
@@ -157,11 +162,61 @@
     .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
     .panel-header h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.05rem; font-weight: 800; }
 
+    .visits-chart {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 12px;
+      align-items: end;
+      height: 190px;
+      padding: 18px 12px 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+    .visit-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 6px;
+    }
+    .visit-val {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .visit-bar-track {
+      width: 100%;
+      max-width: 44px;
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      background: #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .visit-bar-fill {
+      width: 100%;
+      background: linear-gradient(180deg, #1e37d9 0%, #0524a2 100%);
+      border-radius: 8px 8px 0 0;
+      min-height: 6px;
+      transition: height 0.3s ease;
+    }
+    .visit-day {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
     .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     .data-table th { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
     .data-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     .thumb-mini { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
     .badge-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: #eef2ff; color: var(--primary); }
+    .badge-like { background: #dcfce7; color: #15803d; }
+    .badge-dislike { background: #fee2e2; color: #b91c1c; }
 
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
@@ -193,7 +248,7 @@
 
   <div class="login-screen" id="loginScreen">
     <form class="login-card" id="loginForm">
-      <img class="login-logo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
+      <img class="login-logo" src="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png" alt="Radar FM 87.9">
       <h1 class="login-title">Painel Editorial</h1>
       <p class="login-sub">Radar FM 87.9 — Muriaé / MG</p>
       <div class="field-group">
@@ -211,7 +266,7 @@
   <div class="cms-layout" id="cmsLayout">
     <aside class="cms-sidebar">
       <div class="sidebar-brand">
-        <img src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM">
+        <img src="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png" alt="Radar FM">
         <div>
           <strong>Radar FM 87.9</strong>
           <span>Gestão do Portal</span>
@@ -219,7 +274,8 @@
       </div>
 
       <nav class="sidebar-nav" id="sidebarNav">
-        <button class="nav-tab active" data-tab="overview">Visão Geral</button>
+        <button class="nav-tab active" data-tab="overview">Visão Geral e Acessos</button>
+        <button class="nav-tab" data-tab="votes">Votos das Músicas</button>
         <button class="nav-tab" data-tab="banners">Banners Principais (Hero)</button>
         <button class="nav-tab" data-tab="promos">Promoções e Parceiros</button>
         <button class="nav-tab" data-tab="news">Notícias e Editorias</button>
@@ -240,7 +296,7 @@
 
     <main class="cms-main">
       <div class="cms-topbar">
-        <h1 id="pageHeading">Visão Geral</h1>
+        <h1 id="pageHeading">Visão Geral e Acessos</h1>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn-secondary" id="seedFirebaseBtn">Inicializar Conteúdo Padrão no Banco</button>
         </div>
