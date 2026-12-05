@@ -659,6 +659,26 @@ function timeToMinutes(hhmm) {
   return h * 60 + (m || 0);
 }
 
+function getProgramProgressPercent(startTime, endTime, nowMins) {
+  const start = timeToMinutes(startTime);
+  let end = timeToMinutes(endTime);
+  let current = nowMins;
+
+  if (end <= start) {
+    end += 1440;
+    if (current < start) {
+      current += 1440;
+    }
+  }
+
+  const totalDuration = end - start;
+  if (totalDuration <= 0) return 0;
+
+  const elapsed = current - start;
+  const pct = (elapsed / totalDuration) * 100;
+  return Math.max(0, Math.min(100, Number(pct.toFixed(2))));
+}
+
 function renderSchedule() {
   const list = [...state.schedule].sort((a, b) => (a.order || 0) - (b.order || 0));
   if (!list.length) return;
@@ -682,6 +702,13 @@ function renderSchedule() {
   state.currentProgramTitle = current.title || "Programação Radar FM";
   syncStudioLiveInfo();
 
+  const progressPct = getProgramProgressPercent(current.startTime, current.endTime, nowMins);
+  const ringEl = document.getElementById("hostProgressRing");
+  if (ringEl) {
+    ringEl.style.setProperty("--host-progress", `${progressPct}%`);
+    ringEl.title = `${current.title}: ${Math.round(progressPct)}% concluído`;
+  }
+
   const hostImg = document.getElementById("currentHostBigImg");
   if (hostImg) hostImg.src = current.hostImage;
 
@@ -704,6 +731,36 @@ function renderSchedule() {
       </div>
     `;
   }
+
+  const nextList = document.getElementById("nextShowsList");
+  if (nextList) {
+    nextList.innerHTML = [next1, next2].map(item => `
+      <div class="next-show-row">
+        <div class="next-show-left">
+          <span class="next-show-time">${item.startTime.replace(":", "h")}</span>
+          <span class="next-show-name">${item.title}</span>
+        </div>
+        <span class="next-show-host">${item.host}</span>
+      </div>
+    `).join("");
+  }
+
+  const modalList = document.getElementById("fullScheduleModalList");
+  if (modalList) {
+    modalList.innerHTML = list.map(item => `
+      <div class="next-show-row">
+        <div class="next-show-left">
+          <span class="next-show-time">${item.startTime} - ${item.endTime}</span>
+          <div>
+            <div class="next-show-name">${item.title}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">${item.description}</div>
+          </div>
+        </div>
+        <span class="next-show-host">${item.host}</span>
+      </div>
+    `).join("");
+  }
+}
 
   const nextList = document.getElementById("nextShowsList");
   if (nextList) {
