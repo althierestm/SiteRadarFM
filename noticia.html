@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notícia — Radar FM 87.9 Muriaé</title>
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
+  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap)" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="site-header solid">
+    <div class="container header-inner">
+      <a href="index.html" class="brand-logo">
+        <img src="[https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true](https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png?raw=true)" alt="Radar FM 87.9">
+      </a>
+      <nav class="main-nav">
+        <a href="index.html">INÍCIO</a>
+        <a href="index.html#promocoes">PROMOÇÕES</a>
+        <a href="index.html#noticias">NOTÍCIAS</a>
+        <a href="index.html#musica">MÚSICA</a>
+        <a href="index.html#programacao">PROGRAMAÇÃO</a>
+        <a href="index.html#contato">CONTATO</a>
+      </nav>
+      <a href="index.html" class="btn-royal-pill" style="padding:9px 20px">VOLTAR AO PORTAL</a>
+    </div>
+  </header>
+
+  <main class="article-page-wrap">
+    <div class="container article-container">
+      <a href="index.html" class="article-back-link">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Voltar para a página inicial</span>
+      </a>
+
+      <div id="articleContent">
+        <p style="color:var(--text-muted)">Carregando matéria...</p>
+      </div>
+
+      <div style="margin-top:48px;padding-top:32px;border-top:1px solid var(--border-light)">
+        <div class="section-eyebrow">LEIA TAMBÉM NA RADAR FM</div>
+        <div class="news-grid-4" id="relatedNewsGrid" style="grid-template-columns:repeat(2,1fr)"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top:0">
+        <span>Rádio Radar FM 87.9 — Rua Francisca Madalena, 460 - João XXIII, Muriaé/MG</span>
+        <span>WhatsApp: (32) 98510-9726</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="[https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js)"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js](https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js)"></script>
+  <script src="config.js"></script>
+  <script>
+    firebase.initializeApp(RADAR_CONFIG.firebase);
+    const db = firebase.firestore();
+
+    function renderArticle(article, allNews) {
+      if (!article) {
+        document.getElementById("articleContent").innerHTML = "<h2>Matéria não encontrada.</h2>";
+        return;
+      }
+      document.title = `${article.title} — Radar FM 87.9`;
+      const paragraphs = (article.content || "")
+        .split("\n")
+        .filter(p => p.trim())
+        .map(p => `<p>${p}</p>`)
+        .join("");
+
+      const shareUrl = encodeURIComponent(window.location.href);
+      const shareText = encodeURIComponent(`${article.title} — Radar FM 87.9`);
+
+      document.getElementById("articleContent").innerHTML = `
+        <span class="news-pill-tag">${article.badge || "NOTÍCIAS"}</span>
+        <h1 class="article-main-title">${article.title}</h1>
+        ${article.subtitle ? `<p class="article-subtitle">${article.subtitle}</p>` : ""}
+        <div class="article-meta-bar">
+          <span>Redação Radar FM 87.9 Muriaé — ${article.dateLabel || "Publicado"}</span>
+          <a href="[https://api.whatsapp.com/send?text=$](https://api.whatsapp.com/send?text=$){shareText}%20${shareUrl}" target="_blank" rel="noopener" class="btn-royal-pill" style="padding:7px 16px;font-size:0.7rem">COMPARTILHAR NO WHATSAPP</a>
+        </div>
+        <img class="article-hero-img" src="${article.image}" alt="${article.title}">
+        <div class="article-body">${paragraphs}</div>
+      `;
+
+      const related = allNews.filter(n => n.id !== article.id).slice(0, 2);
+      document.getElementById("relatedNewsGrid").innerHTML = related.map(r => `
+        <a href="noticia.html?id=${r.id}" class="news-card-std">
+          <img src="${r.image}" alt="${r.title}">
+          <h3>${r.title}</h3>
+        </a>
+      `).join("");
+    }
+
+    async function loadArticle() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+      let allNews = [...DEFAULT_CONTENT.news];
+      try {
+        const snap = await db.collection("news").get();
+        if (!snap.empty) {
+          allNews = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        }
+      } catch (e) {}
+
+      const found = allNews.find(n => n.id === id) || allNews[0];
+      renderArticle(found, allNews);
+    }
+
+    loadArticle();
+  </script>
+</body>
+</html>
