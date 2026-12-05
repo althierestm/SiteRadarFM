@@ -49,7 +49,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="padding-top:0">
-        <span>Rádio Radar FM 87.9 — Rua Francisca Madalena, 460 - João XXIII, Muriaé/MG</span>
+        <span>Rádio Radar FM 87.9 • CNPJ 60.433.298/0001-55 — Rua Francisca Madalena, 460 - João XXIII, Muriaé/MG</span>
         <span>WhatsApp: (32) 98510-9726</span>
       </div>
     </div>
@@ -83,7 +83,7 @@
         ${article.subtitle ? `<p class="article-subtitle">${article.subtitle}</p>` : ""}
         <div class="article-meta-bar">
           <span>Redação Radar FM 87.9 Muriaé — ${article.dateLabel || "Publicado"}</span>
-          <a href="https://api.whatsapp.com/send?text=$){shareText}%20${shareUrl}" target="_blank" rel="noopener" class="btn-royal-pill" style="padding:7px 16px;font-size:0.7rem">COMPARTILHAR NO WHATSAPP</a>
+          <a href="https://api.whatsapp.com/send?text=${shareText}%20${shareUrl}" target="_blank" rel="noopener" class="btn-royal-pill" style="padding:7px 16px;font-size:0.7rem">COMPARTILHAR NO WHATSAPP</a>
         </div>
         <img class="article-hero-img" src="${article.image}" alt="${article.title}">
         <div class="article-body">${paragraphs}</div>
