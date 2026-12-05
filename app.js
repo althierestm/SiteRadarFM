@@ -344,12 +344,11 @@ async function fetchRssNews() {
 }
 
 function getArticleHref(item) {
-  if (item.isRss && item.externalUrl) return item.externalUrl;
   return `noticia.html?id=${item.id}`;
 }
 
 function getArticleTargetAttr(item) {
-  return item.isRss && item.externalUrl ? `target="_blank" rel="noopener"` : "";
+  return "";
 }
 
 function renderNewsSections() {
