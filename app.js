@@ -238,6 +238,92 @@ function renderArtists() {
   `).join("");
 }
 
+function parseRssItems(xmlText) {
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlText, "application/xml");
+  const items = Array.from(xmlDoc.querySelectorAll("item, entry"));
+
+  return items.map((node, index) => {
+    const title = (node.querySelector("title")?.textContent || "").trim();
+    const rawLink = (
+      node.querySelector("link")?.textContent ||
+      node.querySelector("link")?.getAttribute("href") ||
+      ""
+    ).trim();
+    const pubDateRaw = (
+      node.querySelector("pubDate, published, updated")?.textContent || ""
+    ).trim();
+    const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : Date.now() - index * 60000;
+    const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
+
+    const rawDesc =
+      node.querySelector("description, summary, content\\:encoded")?.textContent || "";
+    const tempDiv = document.createElement("div");
+    tempDiv.innerHTML = rawDesc;
+    const plainText = (tempDiv.textContent || "").trim();
+
+    const mediaNode =
+      node.querySelector("enclosure[url], media\\:content[url], media\\:thumbnail[url]");
+    const imgMatch = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
+    const image =
+      mediaNode?.getAttribute("url") ||
+      (imgMatch && imgMatch[1]) ||
+      state.settings.logoUrl;
+
+    const dateLabel = pubDateRaw
+      ? new Date(createdAt).toLocaleDateString("pt-BR", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric"
+        })
+      : "RSS";
+
+    return {
+      id: `rss-${index}-${createdAt}`,
+      section: "ultimas",
+      featured: false,
+      badge: state.settings.rssSourceLabel || "LIMEIRA NEWS",
+      title: title || "Matéria Limeira News",
+      subtitle: plainText.slice(0, 160),
+      content: plainText,
+      image,
+      dateLabel,
+      createdAt,
+      externalUrl: rawLink,
+      isRss: true
+    };
+  }).filter(item => Boolean(item.title));
+}
+
+async function fetchRssNews() {
+  if (!state.settings.enableRssNews || !state.settings.rssUrl) {
+    state.rssNews = [];
+    renderNewsSections();
+    return;
+  }
+
+  const targetUrl = state.settings.rssUrl;
+  const endpoints = [
+    targetUrl,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+  ];
+
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint);
+      if (!response.ok) continue;
+      const xmlText = await response.text();
+      if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
+        state.rssNews = parseRssItems(xmlText);
+        renderNewsSections();
+        return;
+      }
+    } catch (e) {}
+  }
+
+  state.rssNews = [];
+  renderNewsSections();
+}
 function renderNewsSections() {
   const sorted = [...state.news].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const ultimas = sorted.filter(n => n.section === "ultimas" || !n.section);
