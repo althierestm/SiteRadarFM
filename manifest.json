@@ -1,0 +1,25 @@
+{
+  "name": "Radar FM 87.9 — Muriaé/MG",
+  "short_name": "Radar FM 87.9",
+  "description": "Portal oficial e rádio ao vivo Radar FM 87.9 de Muriaé - MG.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0524a2",
+  "theme_color": "#0524a2",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
