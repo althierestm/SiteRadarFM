@@ -501,7 +501,547 @@
       </div>
     </div>
   </div>
+<!-- MODAL / PAINEL OCULTO "A RADAR" - ABRE SOMENTE AO CLICAR EM "A RADAR" -->
+<div id="radar-modal-overlay" class="radar-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="radar-about-title" hidden>
+  <div class="radar-modal-dialog">
+    <button type="button" id="radar-modal-close" class="radar-modal-close" aria-label="Fechar janela">
+      ✕
+    </button>
 
+    <section id="a-radar" class="radar-about-section">
+      <div class="radar-about-container">
+        <div class="radar-about-top">
+          <span class="radar-about-badge">Grupo Radar de Comunicação</span>
+          <span class="radar-about-freq">87.9 FM · Muriaé e Região</span>
+        </div>
+
+        <header class="radar-about-header">
+          <h2 id="radar-about-title" class="radar-about-title">
+            Sobre a <span>RadarFM</span>
+          </h2>
+          <p class="radar-about-lead">
+            A responsabilidade por transformar tristeza em felicidade é o que move a
+            <strong>RadarFM</strong>. Então se tem música, prêmios, informação e muito alto astral,
+            pode aumentar, porque isso sim é RadarFM! Tudo na dose certa, mas sempre com a
+            alegria transbordante, é claro.
+          </p>
+        </header>
+
+        <div class="radar-about-story-card">
+          <div class="radar-about-story-top">
+            <span class="radar-about-pill">No Ar Desde 2011</span>
+            <span class="radar-about-subtag">Da ViaMusic à RadarFM 87.9</span>
+          </div>
+
+          <p>
+            Minas Gerais tem muita música, irreverência, festa, gente bonita e a sua rádio
+            preferida, que junta tudo isso e muito mais numa única sintonia. A
+            <strong>RadarFM</strong> vai além daquilo que se espera de uma emissora: ela
+            representa uma janela pronta para ser aberta a qualquer momento, onde basta entrar
+            no dial e no digital para curtir um mundo de alegria, inovação e sucesso.
+          </p>
+
+          <p>
+            Tudo começou com a paixão de um garoto por música. No dia 3 de fevereiro de 2011,
+            nasceu o projeto que, na época, era chamado de <em>ViaMusic</em>. Com um site
+            simples e músicas tocando apenas quando Althieres Dias estava online — já que ele
+            ainda não tinha internet em casa —, a emissora deu seus primeiros passos. Com o
+            tempo, ele desenvolveu um novo site e, já com internet em casa, a transmissão
+            passou a ficar mais tempo no ar, conquistando pouco a pouco ouvintes em todo o
+            Brasil.
+          </p>
+
+          <p>
+            Nem tudo foi fácil. Quando a empresa que hospedava o site fechou as portas, foi
+            preciso criar outro projeto, que permaneceu no ar por um ano. Ao completar quatro
+            anos, a história ganhou uma nova fase totalmente reformulada: programação 24 horas,
+            transmissões ao vivo e diárias, além de aplicativos móveis para Android e iOS.
+          </p>
+
+          <p>
+            O crescimento contínuo trouxe parcerias importantes com grandes portais do
+            segmento, como <em>RádiosNET</em>, <em>Melhores Rádios</em> e <em>Tudo Rádio</em>,
+            ampliando o alcance regional e nacional com mais de 27 mil acessos diários e
+            destaque entre as rádios mais acompanhadas da região. Com ouvintes fiéis que
+            valorizam o trabalho, levamos até você a melhor música, os melhores prêmios,
+            interatividade de qualidade e conexão diária onde quer que você esteja.
+          </p>
+        </div>
+
+        <div class="radar-pillars-grid">
+          <article class="radar-pillar-card">
+            <span class="pillar-label">01 · Alegria</span>
+            <h3>Presente no dia a dia</h3>
+            <p>
+              Alegria por entrar na casa, no carro, no trabalho, no computador e no celular de
+              cada ouvinte, entregando com carinho muita música boa, descontração e todo o
+              espírito para cima de Minas. Alegria também por ser a rádio com o maior número de
+              sorrisos por minuto.
+            </p>
+          </article>
+
+          <article class="radar-pillar-card">
+            <span class="pillar-label">02 · Inovação</span>
+            <h3>Pioneirismo e presença</h3>
+            <p>
+              Inovação por ser reconhecidamente uma rádio que busca chegar primeiro em
+              tendências, formatos e resultados. A proximidade com o público, a força dos
+              artistas e os números de audiência refletem essa evolução constante.
+            </p>
+          </article>
+
+          <article class="radar-pillar-card">
+            <span class="pillar-label">03 · Sucesso</span>
+            <h3>Identidade e equipe</h3>
+            <p>
+              Sucesso por ter identificação forte com tudo aquilo que é bom e com tudo o que é
+              festa. A equipe que irradia a alegria tem orgulho de fazer parte deste projeto e
+              motiva ainda mais quem defende as cores da emissora.
+            </p>
+          </article>
+        </div>
+
+        <aside class="radar-group-banner" aria-label="Grupo Radar de Comunicação">
+          <div class="radar-group-text">
+            <span class="radar-group-kicker">Ecossistema Multiplataforma</span>
+            <h3>Grupo Radar de Comunicação</h3>
+            <p>
+              A <strong>RadarFM</strong> integra o <strong>Grupo Radar de Comunicação</strong> ao
+              lado da <strong>RadarTV</strong> — com transmissões ao vivo, esportes e coberturas
+              especiais — e do portal de notícias <strong>Limeiranews.com</strong>, conectando
+              Muriaé, Rosário da Limeira e toda a região com música, informação e imagem.
+            </p>
+          </div>
+
+          <div class="radar-group-brands">
+            <span class="radar-brand-chip active">RadarFM 87.9</span>
+            <span class="radar-brand-chip">RadarTV</span>
+            <a href="https://limeiranews.com" target="_blank" rel="noopener noreferrer" class="radar-brand-chip link">
+              Limeiranews.com
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+</div>
+
+<style>
+  .radar-modal-overlay[hidden] {
+    display: none;
+  }
+
+  .radar-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    overflow-y: auto;
+  }
+
+  .radar-modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 1060px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 26px;
+    border: 1px solid rgba(92, 124, 250, 0.35);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  }
+
+  .radar-modal-close {
+    position: sticky;
+    top: 16px;
+    float: right;
+    margin: 16px 16px 0 0;
+    z-index: 20;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(5, 36, 162, 0.92);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+
+  .radar-modal-close:hover {
+    background: #1e37d9;
+    transform: scale(1.06);
+  }
+
+  .radar-about-section {
+    --radar-blue-deep: #053d94;
+    --radar-blue-mid: #0524a2;
+    --radar-blue-glow: #1e37d9;
+    --radar-bg: #f5f7fc;
+    --radar-card-bg: rgba(255, 255, 255, 0.94);
+    --radar-card-border: rgba(5, 36, 162, 0.14);
+    --radar-text-main: #0b132b;
+    --radar-text-muted: #42506b;
+
+    clear: both;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(30, 55, 217, 0.10) 0%, transparent 45%),
+      radial-gradient(circle at 88% 18%, rgba(5, 61, 148, 0.09) 0%, transparent 42%),
+      var(--radar-bg);
+    color: var(--radar-text-main);
+    padding: 44px 24px 36px;
+  }
+
+  body.dark .radar-about-section,
+  body.dark-mode .radar-about-section,
+  html.dark .radar-about-section,
+  [data-theme="dark"] .radar-about-section {
+    --radar-bg: #000000;
+    --radar-card-bg: rgba(10, 18, 46, 0.84);
+    --radar-card-border: rgba(30, 55, 217, 0.36);
+    --radar-text-main: #f4f7ff;
+    --radar-text-muted: #b8c4e6;
+  }
+
+  .radar-about-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .radar-about-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .radar-about-badge {
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #ffffff;
+    background: linear-gradient(135deg, var(--radar-blue-deep), var(--radar-blue-glow));
+  }
+
+  .radar-about-freq {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--radar-blue-mid);
+    background: rgba(5, 36, 162, 0.08);
+    border: 1px solid rgba(5, 36, 162, 0.18);
+  }
+
+  body.dark .radar-about-freq,
+  body.dark-mode .radar-about-freq,
+  html.dark .radar-about-freq,
+  [data-theme="dark"] .radar-about-freq {
+    color: #91a7ff;
+    background: rgba(30, 55, 217, 0.2);
+    border-color: rgba(92, 124, 250, 0.38);
+  }
+
+  .radar-about-header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .radar-about-title {
+    margin: 0;
+    font-size: clamp(1.85rem, 3.8vw, 2.7rem);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--radar-text-main);
+  }
+
+  .radar-about-title span {
+    background: linear-gradient(90deg, var(--radar-blue-mid) 0%, var(--radar-blue-glow) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .radar-about-lead {
+    margin: 0;
+    font-size: clamp(1rem, 1.7vw, 1.15rem);
+    line-height: 1.66;
+    color: var(--radar-text-main);
+    max-width: 82ch;
+  }
+
+  .radar-about-lead strong {
+    color: var(--radar-blue-glow);
+    font-weight: 700;
+  }
+
+  .radar-about-story-card,
+  .radar-pillar-card,
+  .radar-group-banner {
+    background: var(--radar-card-bg);
+    border: 1px solid var(--radar-card-border);
+    border-radius: 20px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 32px rgba(5, 20, 70, 0.08);
+  }
+
+  .radar-about-story-card {
+    padding: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .radar-about-story-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--radar-card-border);
+  }
+
+  .radar-about-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, var(--radar-blue-mid), var(--radar-blue-glow));
+    color: #ffffff;
+  }
+
+  .radar-about-subtag {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--radar-text-muted);
+  }
+
+  .radar-about-story-card p {
+    margin: 0;
+    font-size: 0.97rem;
+    line-height: 1.72;
+    color: var(--radar-text-muted);
+  }
+
+  .radar-about-story-card strong {
+    color: var(--radar-text-main);
+    font-weight: 700;
+  }
+
+  .radar-about-story-card em {
+    color: var(--radar-blue-glow);
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .radar-pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .radar-pillar-card {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.22s ease, border-color 0.22s ease;
+  }
+
+  .radar-pillar-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--radar-blue-glow);
+  }
+
+  .pillar-label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--radar-blue-glow);
+  }
+
+  .radar-pillar-card h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--radar-text-main);
+  }
+
+  .radar-pillar-card p {
+    margin: 0;
+    font-size: 0.93rem;
+    line-height: 1.62;
+    color: var(--radar-text-muted);
+  }
+
+  .radar-group-banner {
+    padding: 24px 26px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    background: linear-gradient(135deg, #0524a2 0%, #053d94 55%, #1e37d9 100%);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+
+  .radar-group-kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #dbe4ff;
+    margin-bottom: 4px;
+  }
+
+  .radar-group-text h3 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #ffffff;
+  }
+
+  .radar-group-text p {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.62;
+    color: rgba(255, 255, 255, 0.92);
+    max-width: 66ch;
+  }
+
+  .radar-group-text strong {
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  .radar-group-brands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .radar-brand-chip {
+    padding: 9px 15px;
+    border-radius: 13px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: rgba(0, 0, 0, 0.26);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    text-decoration: none;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+
+  .radar-brand-chip.active {
+    background: #ffffff;
+    color: #0524a2;
+    border-color: #ffffff;
+  }
+
+  .radar-brand-chip.link:hover {
+    background: rgba(255, 255, 255, 0.18);
+    transform: translateY(-2px);
+  }
+
+  @media (max-width: 900px) {
+    .radar-pillars-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .radar-group-banner {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .radar-modal-overlay {
+      padding: 10px;
+    }
+
+    .radar-about-section {
+      padding: 52px 16px 24px;
+    }
+
+    .radar-about-story-card,
+    .radar-pillar-card,
+    .radar-group-banner {
+      padding: 18px;
+      border-radius: 16px;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    const overlay = document.getElementById("radar-modal-overlay");
+    const closeBtn = document.getElementById("radar-modal-close");
+    if (!overlay || !closeBtn) return;
+
+    function openRadarModal(e) {
+      if (e) e.preventDefault();
+      overlay.hidden = false;
+      document.body.style.overflow = "hidden";
+      overlay.scrollTop = 0;
+    }
+
+    function closeRadarModal() {
+      overlay.hidden = true;
+      document.body.style.overflow = "";
+    }
+
+    document.addEventListener("click", function (event) {
+      const trigger = event.target.closest('a[href="#a-radar"], a[href="#sobre"], [data-open-radar="true"]');
+      if (trigger) {
+        openRadarModal(event);
+        return;
+      }
+
+      const menuLink = event.target.closest("header a, nav a");
+      if (menuLink && menuLink.textContent.trim().toUpperCase() === "A RADAR") {
+        openRadarModal(event);
+      }
+    });
+
+    closeBtn.addEventListener("click", closeRadarModal);
+
+    overlay.addEventListener("click", function (event) {
+      if (event.target === overlay) {
+        closeRadarModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !overlay.hidden) {
+        closeRadarModal();
+      }
+    });
+  })();
+</script>
   <div class="toast-msg" id="toastMsg"></div>
   <audio id="radioAudio" preload="none"></audio>
 
