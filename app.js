@@ -226,18 +226,30 @@ async function fetchTrackArtwork(query) {
 function syncVoteButtonsForCurrentTrack() {
   const docId = buildTrackDocId(state.currentTrack.artist, state.currentTrack.title);
   const stats = state.trackStats[docId] || { likes: 0, dislikes: 0 };
-  const sessionVoteKey = `radar_voted_${docId}`;
-  const lastVote = sessionStorage.getItem(sessionVoteKey);
+  const voteStorageKey = `radar_voted_track_${docId}`;
+  const lastVote = localStorage.getItem(voteStorageKey) || sessionStorage.getItem(voteStorageKey);
 
   const likeBtn = document.getElementById("likeTrackBtn");
   const dislikeBtn = document.getElementById("dislikeTrackBtn");
   const studioLikeBtn = document.getElementById("studioLikeBtn");
   const studioDislikeBtn = document.getElementById("studioDislikeBtn");
 
-  if (likeBtn) likeBtn.classList.toggle("active", lastVote === "like");
-  if (dislikeBtn) dislikeBtn.classList.toggle("active", lastVote === "dislike");
-  if (studioLikeBtn) studioLikeBtn.classList.toggle("active", lastVote === "like");
-  if (studioDislikeBtn) studioDislikeBtn.classList.toggle("active", lastVote === "dislike");
+  if (likeBtn) {
+    likeBtn.classList.toggle("active", lastVote === "like");
+    likeBtn.disabled = Boolean(lastVote);
+  }
+  if (dislikeBtn) {
+    dislikeBtn.classList.toggle("active", lastVote === "dislike");
+    dislikeBtn.disabled = Boolean(lastVote);
+  }
+  if (studioLikeBtn) {
+    studioLikeBtn.classList.toggle("active", lastVote === "like");
+    studioLikeBtn.disabled = Boolean(lastVote);
+  }
+  if (studioDislikeBtn) {
+    studioDislikeBtn.classList.toggle("active", lastVote === "dislike");
+    studioDislikeBtn.disabled = Boolean(lastVote);
+  }
 
   if (studioLikeBtn) {
     const span = studioLikeBtn.querySelector("span");
@@ -262,7 +274,7 @@ async function applyRdsMetadata(streamTitle) {
     title = parts.slice(1).join(" - ").trim();
   }
 
-  const cover = await fetchTrackArtwork(streamTitle);
+  const cover = await fetchTrackArtwork(`${artist} ${title}`);
   state.currentTrack = { artist, title, cover };
 
   ["rdsArtist", "miniArtist", "modalArtist"].forEach(id => {
@@ -316,6 +328,13 @@ async function voteCurrentTrack(type) {
   const title = (state.currentTrack.title || "A RÁDIO DE MURIAÉ").trim();
   const docId = buildTrackDocId(artist, title);
   const trackLabel = `${artist} - ${title}`;
+  const voteStorageKey = `radar_voted_track_${docId}`;
+
+  if (localStorage.getItem(voteStorageKey) || sessionStorage.getItem(voteStorageKey)) {
+    showToast("Você já votou nesta música. Vote novamente na próxima faixa.");
+    return;
+  }
+
   const docRef = db.collection("track_votes").doc(docId);
 
   try {
@@ -357,9 +376,12 @@ async function voteCurrentTrack(type) {
       dislikes: result.dislikes
     };
 
-    sessionStorage.setItem(`radar_voted_${docId}`, type);
+    localStorage.setItem(voteStorageKey, type);
+    sessionStorage.setItem(voteStorageKey, type);
     syncVoteButtonsForCurrentTrack();
-    showToast(`${title}: ${result.likes} like(s) e ${result.dislikes} deslike(s).`);
+
+    const actionText = type === "like" ? "like" : "deslike";
+    showToast(`${actionText} ${title} - ${artist}`);
   } catch (err) {
     showToast("Não foi possível registrar o voto agora.");
   }
