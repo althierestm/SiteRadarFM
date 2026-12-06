@@ -35,11 +35,28 @@ html.high-contrast {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
 }
 
 html {
   scroll-behavior: smooth;
   font-size: calc(16px * var(--font-scale));
+  touch-action: manipulation;
+  overscroll-behavior-x: none;
 }
 
 body {
@@ -48,6 +65,8 @@ body {
   color: var(--text-main);
   line-height: 1.5;
   overflow-x: hidden;
+  touch-action: manipulation;
+  overscroll-behavior-x: none;
 }
 
 img {
@@ -440,6 +459,7 @@ html.high-contrast .player-bar {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .vote-btn {
@@ -517,6 +537,7 @@ html.high-contrast .player-bar {
 .track-cover {
   width: 54px;
   height: 54px;
+  min-width: 54px;
   border-radius: 12px;
   object-fit: cover;
   box-shadow: var(--shadow-sm);
@@ -2017,8 +2038,27 @@ html.high-contrast .player-bar {
 @media (max-width: 680px) {
   .hero-section { height: 480px; }
   .player-bar { flex-direction: column; align-items: stretch; text-align: center; }
-  .station-badge-box, .weather-widget, .player-center-control, .now-playing-box { justify-content: center; }
-  .track-meta { text-align: left; }
+  .station-badge-box, .weather-widget, .player-center-control { justify-content: center; }
+  .now-playing-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+  .track-meta {
+    text-align: left;
+    flex: 1;
+    max-width: none;
+    min-width: 0;
+  }
+  .track-cover {
+    display: block !important;
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    flex-shrink: 0;
+  }
   .promos-grid, .news-grid-4 { grid-template-columns: 1fr; }
   .hit-card { flex: 0 0 100%; }
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
