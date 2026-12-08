@@ -21,7 +21,8 @@ const state = {
     cover: RADAR_CONFIG.defaultSettings.logoUrl
   },
   trackStats: {},
-  fontScale: 1
+  fontScale: 1,
+  activeArticleId: null
 };
 
 const audioEl = document.getElementById("radioAudio");
@@ -532,6 +533,7 @@ function parseRssItems(xmlText) {
       section: "ultimas",
       featured: false,
       badge: state.settings.rssSourceLabel || "LIMEIRA NEWS",
+      tags: [state.settings.rssSourceLabel || "LIMEIRA NEWS"],
       title: title || "Matéria Limeira News",
       subtitle: plainText.slice(0, 160),
       content: plainText,
@@ -565,6 +567,7 @@ async function fetchRssNews() {
       if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
         state.rssNews = parseRssItems(xmlText);
         renderNewsSections();
+        if (state.activeArticleId) renderArticleReader(state.activeArticleId);
         return;
       }
     } catch (e) {}
@@ -575,11 +578,150 @@ async function fetchRssNews() {
 }
 
 function getArticleHref(item) {
-  return `noticia.html?id=${item.id}`;
+  return `?noticia=${encodeURIComponent(item.id)}`;
 }
 
 function getArticleTargetAttr(item) {
   return "";
+}
+
+function findArticleById(articleId) {
+  if (!articleId) return null;
+  const pool = [...state.news, ...(state.rssNews || [])];
+  return pool.find(n => String(n.id) === String(articleId)) || null;
+}
+
+function renderArticleBodyWithPhotos(item) {
+  const rawContent = item.content || item.subtitle || "";
+  const paragraphs = rawContent
+    .split(/\n+/)
+    .map(p => p.trim())
+    .filter(Boolean);
+
+  const midPhotos = Array.isArray(item.midPhotos) ? item.midPhotos.filter(p => p && p.url) : [];
+  let html = "";
+
+  paragraphs.forEach((para, idx) => {
+    const pNum = idx + 1;
+    html += `<p style="margin-bottom:14px">${para}</p>`;
+
+    const photosHere = midPhotos.filter(ph => Number(ph.afterParagraph || 2) === pNum);
+    photosHere.forEach(ph => {
+      html += `
+        <figure style="margin:20px 0">
+          <img src="${ph.url}" alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+          ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
+        </figure>
+      `;
+    });
+  });
+
+  const usedPositions = new Set(paragraphs.map((_, idx) => idx + 1));
+  midPhotos
+    .filter(ph => !usedPositions.has(Number(ph.afterParagraph || 2)))
+    .forEach(ph => {
+      html += `
+        <figure style="margin:20px 0">
+          <img src="${ph.url}" alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+          ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
+        </figure>
+      `;
+    });
+
+  if (item.externalUrl) {
+    html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler publicação original</a></p>`;
+  }
+
+  return html || `<p>${item.title}</p>`;
+}
+
+function renderArticleReader(articleId) {
+  const homeSec = document.getElementById("portalHomeSections");
+  const readerSec = document.getElementById("articleReaderSection");
+  if (!homeSec || !readerSec) return;
+
+  const item = findArticleById(articleId);
+  state.activeArticleId = articleId || null;
+
+  if (!item) {
+    homeSec.style.display = "";
+    readerSec.style.display = "none";
+    return;
+  }
+
+  const tags = Array.isArray(item.tags) && item.tags.length ? item.tags : [item.badge || "NOTÍCIAS"];
+
+  const tagsRow = document.getElementById("readerTagsRow");
+  if (tagsRow) {
+    tagsRow.innerHTML = tags.map(t => `<span class="news-pill-tag">${t}</span>`).join("");
+  }
+
+  const titleEl = document.getElementById("readerTitle");
+  if (titleEl) titleEl.textContent = item.title || "";
+
+  const subEl = document.getElementById("readerSubtitle");
+  if (subEl) {
+    subEl.textContent = item.subtitle || "";
+    subEl.style.display = item.subtitle ? "" : "none";
+  }
+
+  const dateEl = document.getElementById("readerDate");
+  if (dateEl) dateEl.textContent = item.dateLabel || "Hoje";
+
+  const coverEl = document.getElementById("readerCover");
+  if (coverEl) {
+    coverEl.src = item.image || state.settings.logoUrl;
+    coverEl.alt = item.title || "";
+  }
+
+  const bodyEl = document.getElementById("readerBody");
+  if (bodyEl) bodyEl.innerHTML = renderArticleBodyWithPhotos(item);
+
+  homeSec.style.display = "none";
+  readerSec.style.display = "";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openArticleInline(articleId, updateUrl = true) {
+  if (!articleId) return;
+  if (updateUrl) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("noticia", articleId);
+      url.searchParams.delete("id");
+      window.history.pushState({ noticiaId: articleId }, "", url.toString());
+    } catch (e) {}
+  }
+  renderArticleReader(articleId);
+}
+
+function closeArticleInline(updateUrl = true) {
+  state.activeArticleId = null;
+  if (updateUrl) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("noticia");
+      url.searchParams.delete("id");
+      window.history.pushState({}, "", url.toString());
+    } catch (e) {}
+  }
+  const homeSec = document.getElementById("portalHomeSections");
+  const readerSec = document.getElementById("articleReaderSection");
+  if (homeSec) homeSec.style.display = "";
+  if (readerSec) readerSec.style.display = "none";
+}
+
+function extractArticleIdFromHref(href) {
+  if (!href) return null;
+  try {
+    const parsed = new URL(href, window.location.origin);
+    const byNoticia = parsed.searchParams.get("noticia");
+    if (byNoticia) return byNoticia;
+    if (parsed.pathname.endsWith("noticia.html")) {
+      return parsed.searchParams.get("id");
+    }
+  } catch (e) {}
+  return null;
 }
 
 function renderNewsSections() {
@@ -623,7 +765,7 @@ function renderNewsSections() {
   const musicGrid = document.getElementById("musicNewsGrid");
   if (musicGrid) {
     musicGrid.innerHTML = musicList.map(item => `
-      <a href="noticia.html?id=${item.id}" class="news-card-std">
+      <a href="${getArticleHref(item)}" class="news-card-std">
         <img src="${item.image}" alt="${item.title}">
         <h3>${item.title}</h3>
       </a>
@@ -634,7 +776,7 @@ function renderNewsSections() {
   const instGrid = document.getElementById("institutionalNewsGrid");
   if (instGrid) {
     instGrid.innerHTML = instList.map(item => `
-      <a href="noticia.html?id=${item.id}" class="news-card-std">
+      <a href="${getArticleHref(item)}" class="news-card-std">
         <img src="${item.image}" alt="${item.title}">
         <h3>${item.title}</h3>
       </a>
@@ -934,7 +1076,10 @@ function bindFirestoreRealtime() {
     ["banners", "banners", () => renderBanners()],
     ["promos", "promos", () => renderPromos()],
     ["artists", "artists", () => renderArtists()],
-    ["news", "news", () => renderNewsSections()],
+    ["news", "news", () => {
+      renderNewsSections();
+      if (state.activeArticleId) renderArticleReader(state.activeArticleId);
+    }],
     ["topHits", "topHits", () => renderTopHits()],
     ["schedule", "schedule", () => renderSchedule(true)],
     ["feed", "feed", () => renderFeed()]
@@ -966,6 +1111,35 @@ document.addEventListener("DOMContentLoaded", () => {
   bindFirestoreRealtime();
   recordSiteVisitAndPresence();
   updateAllRdsMarquees();
+
+  const initialArticleId = extractArticleIdFromHref(window.location.href);
+  if (initialArticleId) {
+    renderArticleReader(initialArticleId);
+  }
+
+  window.addEventListener("popstate", () => {
+    const artId = extractArticleIdFromHref(window.location.href);
+    if (artId) {
+      renderArticleReader(artId);
+    } else {
+      closeArticleInline(false);
+    }
+  });
+
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link) return;
+    const artId = extractArticleIdFromHref(link.getAttribute("href"));
+    if (artId) {
+      event.preventDefault();
+      closeModal("searchModal");
+      openArticleInline(artId, true);
+    }
+  });
+
+  document.getElementById("closeArticleReaderBtn")?.addEventListener("click", () => {
+    closeArticleInline(true);
+  });
 
   setInterval(() => stepBanner(1), 7000);
   setInterval(() => renderSchedule(true), 60000);
