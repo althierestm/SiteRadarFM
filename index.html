@@ -188,167 +188,185 @@
     </div>
   </div>
 
-  <section class="section-block" id="promocoes">
-    <div class="container">
-      <div class="promos-grid" id="promosGrid"></div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="section-header-center">
-        <h2 class="section-title-lg">Artistas em alta</h2>
-        <div class="carousel-controls-abs">
-          <button class="circle-nav-btn" id="artistsPrevBtn" aria-label="Anterior">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button class="circle-nav-btn" id="artistsNextBtn" aria-label="Próximo">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
-        </div>
+  <div id="portalHomeSections">
+    <section class="section-block" id="promocoes">
+      <div class="container">
+        <div class="promos-grid" id="promosGrid"></div>
       </div>
-      <div class="artists-track" id="artistsTrack"></div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section-block" id="noticias">
-    <div class="container">
-      <div class="section-eyebrow">ÚLTIMAS NOTÍCIAS</div>
-      <div class="news-asymmetric" id="latestNewsWrap"></div>
-    </div>
-  </section>
-
-  <section class="section-block" id="musica">
-    <div class="container">
-      <div class="section-eyebrow">MUNDO DA MÚSICA</div>
-      <div class="news-grid-4" id="musicNewsGrid"></div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="section-header-center">
-        <h2 class="section-title-lg">Lançamento</h2>
-        <div class="section-underline"></div>
-      </div>
-      <div id="launchContainer"></div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="section-header-row">
-        <h2 class="section-title-lg" style="font-size:1.35rem">As mais tocadas da semana</h2>
-        <div class="carousel-controls-inline">
-          <button class="circle-nav-btn" id="topHitsPrevBtn" aria-label="Músicas anteriores">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <button class="circle-nav-btn" id="topHitsNextBtn" aria-label="Próximas músicas">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
-          </button>
-        </div>
-      </div>
-      <div class="top-hits-track" id="topHitsGrid"></div>
-    </div>
-  </section>
-
-  <section class="section-block" id="programacao">
-    <div class="container">
-      <div class="schedule-split">
-        <div class="host-circle-wrap" id="hostProgressRing">
-          <img id="currentHostBigImg" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Locutor no ar">
-        </div>
-        <div>
-          <div class="schedule-top-bar">
-            <div>
-              <h2 class="section-title-lg">Ao vivo em Muriaé e região</h2>
-              <div class="section-underline" style="margin:8px 0 0"></div>
-            </div>
-            <button class="btn-outline-royal" id="openFullScheduleBtn">VER PROGRAMAÇÃO</button>
-          </div>
-          <div id="onAirBox"></div>
-          <div id="nextShowsList"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="feed-header">
-        <h2 class="section-title-lg" style="font-size:1.45rem">Tá no feed!</h2>
-        <a href="https://instagram.com/radartvmg" target="_blank" rel="noopener" class="feed-handle" id="feedHandleLink">@radartvmg</a>
-      </div>
-      <div class="feed-grid-6" id="feedGrid"></div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="section-eyebrow">RADAR FM 87.9 MURIAÉ</div>
-      <div class="news-grid-4" id="institutionalNewsGrid"></div>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <div class="container">
-      <div class="app-promo-grid">
-        <div class="app-promo-copy">
-          <h2>Baixe o App da Radar FM e fique por dentro de tudo, o tempo todo.</h2>
-          <div class="section-underline" style="margin:12px 0"></div>
-          <p>O aplicativo oficial da Radar FM 87.9 e da rede Radar Rádios. Acompanhe a programação de Muriaé em qualquer lugar do mundo.</p>
-          <div class="app-qr-row">
-            <img class="qr-box" id="appQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=https%3A%2F%2Fradar-radios-app.vercel.app%2F" alt="QR Code App Radar Rádios">
-            <div class="store-badges">
-              <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink1">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
-                <div>
-                  <small>Acesse agora pelo navegador</small>
-                  <strong>Radar Rádios App</strong>
-                </div>
-              </a>
-              <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink2">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
-                <div>
-                  <small>Instale no Android e iOS</small>
-                  <strong>Adicionar à Tela Inicial</strong>
-                </div>
-              </a>
-            </div>
+    <section class="section-block">
+      <div class="container">
+        <div class="section-header-center">
+          <h2 class="section-title-lg">Artistas em alta</h2>
+          <div class="carousel-controls-abs">
+            <button class="circle-nav-btn" id="artistsPrevBtn" aria-label="Anterior">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="circle-nav-btn" id="artistsNextBtn" aria-label="Próximo">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </div>
         </div>
+        <div class="artists-track" id="artistsTrack"></div>
+      </div>
+    </section>
 
-        <div class="app-mockup-visual">
-          <div class="phone-frame">
-            <div class="phone-notch"></div>
-            <div>
-              <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.1em;opacity:0.85;margin-bottom:12px">87.9 FM MURIAÉ</div>
-              <img class="phone-screen-logo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM App">
-            </div>
-            <div>
-              <div class="phone-wave-bars" style="justify-content:center;margin-bottom:10px">
-                <span></span><span></span><span></span><span></span><span></span>
+    <section class="section-block" id="noticias">
+      <div class="container">
+        <div class="section-eyebrow">ÚLTIMAS NOTÍCIAS</div>
+        <div class="news-asymmetric" id="latestNewsWrap"></div>
+      </div>
+    </section>
+
+    <section class="section-block" id="musica">
+      <div class="container">
+        <div class="section-eyebrow">MUNDO DA MÚSICA</div>
+        <div class="news-grid-4" id="musicNewsGrid"></div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="container">
+        <div class="section-header-center">
+          <h2 class="section-title-lg">Lançamento</h2>
+          <div class="section-underline"></div>
+        </div>
+        <div id="launchContainer"></div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="container">
+        <div class="section-header-row">
+          <h2 class="section-title-lg" style="font-size:1.35rem">As mais tocadas da semana</h2>
+          <div class="carousel-controls-inline">
+            <button class="circle-nav-btn" id="topHitsPrevBtn" aria-label="Músicas anteriores">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="circle-nav-btn" id="topHitsNextBtn" aria-label="Próximas músicas">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="top-hits-track" id="topHitsGrid"></div>
+      </div>
+    </section>
+
+    <section class="section-block" id="programacao">
+      <div class="container">
+        <div class="schedule-split">
+          <div class="host-circle-wrap" id="hostProgressRing">
+            <img id="currentHostBigImg" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Locutor no ar">
+          </div>
+          <div>
+            <div class="schedule-top-bar">
+              <div>
+                <h2 class="section-title-lg">Ao vivo em Muriaé e região</h2>
+                <div class="section-underline" style="margin:8px 0 0"></div>
               </div>
-              <div style="font-family:var(--font-display);font-weight:800;font-size:0.9rem">TRANSMISSÃO AO VIVO</div>
-              <div style="font-size:0.74rem;opacity:0.85">Qualidade Digital HD</div>
+              <button class="btn-outline-royal" id="openFullScheduleBtn">VER PROGRAMAÇÃO</button>
+            </div>
+            <div id="onAirBox"></div>
+            <div id="nextShowsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="container">
+        <div class="feed-header">
+          <h2 class="section-title-lg" style="font-size:1.45rem">Tá no feed!</h2>
+          <a href="https://instagram.com/radartvmg" target="_blank" rel="noopener" class="feed-handle" id="feedHandleLink">@radartvmg</a>
+        </div>
+        <div class="feed-grid-6" id="feedGrid"></div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="container">
+        <div class="section-eyebrow">RADAR FM 87.9 MURIAÉ</div>
+        <div class="news-grid-4" id="institutionalNewsGrid"></div>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="container">
+        <div class="app-promo-grid">
+          <div class="app-promo-copy">
+            <h2>Baixe o App da Radar FM e fique por dentro de tudo, o tempo todo.</h2>
+            <div class="section-underline" style="margin:12px 0"></div>
+            <p>O aplicativo oficial da Radar FM 87.9 e da rede Radar Rádios. Acompanhe a programação de Muriaé em qualquer lugar do mundo.</p>
+            <div class="app-qr-row">
+              <img class="qr-box" id="appQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&color=0524a2&data=https%3A%2F%2Fradar-radios-app.vercel.app%2F" alt="QR Code App Radar Rádios">
+              <div class="store-badges">
+                <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink1">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                  <div>
+                    <small>Acesse agora pelo navegador</small>
+                    <strong>Radar Rádios App</strong>
+                  </div>
+                </a>
+                <a href="https://radar-radios-app.vercel.app/" target="_blank" rel="noopener" class="store-btn" id="appWebLink2">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></svg>
+                  <div>
+                    <small>Instale no Android e iOS</small>
+                    <strong>Adicionar à Tela Inicial</strong>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-mockup-visual">
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div>
+                <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.1em;opacity:0.85;margin-bottom:12px">87.9 FM MURIAÉ</div>
+                <img class="phone-screen-logo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM App">
+              </div>
+              <div>
+                <div class="phone-wave-bars" style="justify-content:center;margin-bottom:10px">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <div style="font-family:var(--font-display);font-weight:800;font-size:0.9rem">TRANSMISSÃO AO VIVO</div>
+                <div style="font-size:0.74rem;opacity:0.85">Qualidade Digital HD</div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section class="maniacos-band" id="radar-maniacos">
+    <section class="maniacos-band" id="radar-maniacos">
+      <div class="container">
+        <h2 id="maniacosHeading">Radar Maníacos</h2>
+        <div class="maniacos-line"></div>
+        <p class="maniacos-desc" id="maniacosSub">Cadastre-se e concorra diariamente aos prêmios exclusivos, ingressos e kits oficiais da Radar FM 87.9.</p>
+        <form class="maniacos-form" id="maniacosForm">
+          <input type="email" class="maniacos-input" id="leadEmail" placeholder="Seu melhor e-mail*" required>
+          <input type="tel" class="maniacos-input" id="leadPhone" placeholder="Seu telefone WhatsApp*" required>
+          <button type="submit" class="maniacos-submit">CADASTRE-SE</button>
+        </form>
+        <p class="maniacos-privacy">Ao se cadastrar você concorda em receber novidades e promoções da Radar FM 87.9, conforme nossa política de privacidade.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="section-block" id="articleReaderSection" style="display:none" aria-live="polite">
     <div class="container">
-      <h2 id="maniacosHeading">Radar Maníacos</h2>
-      <div class="maniacos-line"></div>
-      <p class="maniacos-desc" id="maniacosSub">Cadastre-se e concorra diariamente aos prêmios exclusivos, ingressos e kits oficiais da Radar FM 87.9.</p>
-      <form class="maniacos-form" id="maniacosForm">
-        <input type="email" class="maniacos-input" id="leadEmail" placeholder="Seu melhor e-mail*" required>
-        <input type="tel" class="maniacos-input" id="leadPhone" placeholder="Seu telefone WhatsApp*" required>
-        <button type="submit" class="maniacos-submit">CADASTRE-SE</button>
-      </form>
-      <p class="maniacos-privacy">Ao se cadastrar você concorda em receber novidades e promoções da Radar FM 87.9, conforme nossa política de privacidade.</p>
+      <div style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <button type="button" class="btn-outline-royal" id="closeArticleReaderBtn">&lsaquo; Voltar ao Portal</button>
+        <div id="readerTagsRow" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+      </div>
+      <article class="modal-box" style="max-width:100%;margin:0 auto">
+        <h1 id="readerTitle" style="font-family:var(--font-display);font-size:clamp(1.5rem,3vw,2.2rem);font-weight:800;color:var(--royal-800);margin-bottom:8px"></h1>
+        <p id="readerSubtitle" style="font-size:1rem;color:var(--text-muted);margin-bottom:10px"></p>
+        <span id="readerDate" style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:18px"></span>
+        <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:20px">
+        <div id="readerBody" style="line-height:1.8;color:var(--text-main);font-size:1rem"></div>
+      </article>
     </div>
   </section>
 
