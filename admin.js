@@ -7,6 +7,7 @@ const adminState = {
   banners: [],
   promos: [],
   news: [],
+  newsTags: [],
   artists: [],
   launch: { ...DEFAULT_CONTENT.launch },
   topHits: [],
@@ -34,6 +35,19 @@ function getLast7DaysKeys() {
     keys.push(getBrasiliaDateKey(dt));
   }
   return keys;
+}
+
+function normalizeTagKey(val) {
+  return String(val || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+function formatTagLabel(val) {
+  return String(val || "").replace(/\s+/g, " ").trim().toUpperCase();
 }
 
 function notify(msg) {
@@ -70,6 +84,7 @@ document.getElementById("hiddenImagePicker").addEventListener("change", async e 
     const data = await res.json();
     if (data.success && data.data && data.data.url) {
       document.getElementById(adminState.uploadTargetInputId).value = data.data.url;
+      document.getElementById(adminState.uploadTargetInputId).dispatchEvent(new Event("input", { bubbles: true }));
       notify("Imagem enviada com sucesso.");
     } else {
       notify("Falha ao enviar imagem. Verifique sua chave ImgBB.");
@@ -90,6 +105,101 @@ function imageInputBlock(id, label, value = "") {
       </div>
     </div>
   `;
+}
+
+function buildArticlePhotoRowsHtml(photos = []) {
+  const list = Array.isArray(photos) ? photos : [];
+  if (!list.length) {
+    return `<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">Nenhuma foto extra no meio da matéria. Clique em "Adicionar Foto no Corpo" para inserir fotos entre os parágrafos.</p>`;
+  }
+  return list.map((p, idx) => {
+    const inputId = `f_mid_img_${idx}`;
+    const capId = `f_mid_cap_${idx}`;
+    const posId = `f_mid_pos_${idx}`;
+    return `
+      <div class="mid-photo-card" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+        <div class="upload-row" style="margin-bottom:8px">
+          <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${p.url || ""}" placeholder="URL da foto no meio da matéria (https://...)">
+          <button type="button" class="btn-secondary" onclick="triggerImageUpload('${inputId}')">Enviar Foto</button>
+          <button type="button" class="btn-danger" data-remove-photo="${idx}">Remover</button>
+        </div>
+        <div class="form-grid-2">
+          <div class="field-group" style="margin-bottom:0">
+            <label>Legenda da Foto (opcional)</label>
+            <input type="text" class="field-input mid-photo-cap" id="${capId}" data-idx="${idx}" value="${p.caption || ""}" placeholder="Ex.: Público no evento em Muriaé">
+          </div>
+          <div class="field-group" style="margin-bottom:0">
+            <label>Posição após o parágrafo</label>
+            <input type="number" min="1" class="field-input mid-photo-pos" id="${posId}" data-idx="${idx}" value="${p.afterParagraph || (idx + 1) * 2}">
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function collectArticlePhotoRows(form) {
+  const cards = Array.from(form.querySelectorAll(".mid-photo-card"));
+  return cards.map((card, i) => {
+    const url = (card.querySelector(".mid-photo-url")?.value || "").trim();
+    const caption = (card.querySelector(".mid-photo-cap")?.value || "").trim();
+    const afterParagraph = Math.max(1, Number(card.querySelector(".mid-photo-pos")?.value || (i + 1) * 2));
+    return { url, caption, afterParagraph };
+  }).filter(item => item.url);
+}
+
+function getKnownNewsTags() {
+  const map = new Map();
+
+  adminState.newsTags.forEach(t => {
+    const raw = formatTagLabel(t.label || t.name || t.id);
+    const key = normalizeTagKey(raw);
+    if (key && !map.has(key)) map.set(key, raw);
+  });
+
+  adminState.news.forEach(n => {
+    const list = Array.isArray(n.tags) && n.tags.length ? n.tags : (n.badge ? [n.badge] : []);
+    list.forEach(tag => {
+      const raw = formatTagLabel(tag);
+      const key = normalizeTagKey(raw);
+      if (key && !map.has(key)) map.set(key, raw);
+    });
+  });
+
+  return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+async function saveNewsTagsToDb(tagsList) {
+  const cleanTags = [];
+  const seen = new Set();
+
+  tagsList.forEach(t => {
+    const label = formatTagLabel(t);
+    const key = normalizeTagKey(label);
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      cleanTags.push({ key, label });
+    }
+  });
+
+  for (const tag of cleanTags) {
+    try {
+      const existing = adminState.newsTags.find(item => normalizeTagKey(item.label || item.key || item.id) === tag.key);
+      if (existing) {
+        await db.collection("news_tags").doc(existing.id).set({
+          label: tag.label,
+          key: tag.key,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } else {
+        await db.collection("news_tags").add({
+          label: tag.label,
+          key: tag.key,
+          createdAt: Date.now()
+        });
+      }
+    } catch (err) {}
+  }
 }
 
 async function seedDefaultData() {
@@ -236,6 +346,12 @@ function openCollectionModal(col, item = null) {
 
   if (col === "news") {
     titleEl.textContent = isEdit ? "Editar Matéria" : "Publicar Nova Matéria";
+    const initialTags = Array.isArray(item?.tags) && item.tags.length
+      ? item.tags.map(formatTagLabel).filter(Boolean)
+      : [formatTagLabel(item?.badge || "NOTÍCIAS")].filter(Boolean);
+    let selectedTags = [...initialTags];
+    let midPhotos = Array.isArray(item?.midPhotos) ? item.midPhotos.map(p => ({ ...p })) : [];
+
     form.innerHTML = `
       <div class="form-grid-2">
         <div class="field-group">
@@ -246,12 +362,34 @@ function openCollectionModal(col, item = null) {
             <option value="institucional" ${item?.section === "institucional" ? "selected" : ""}>Radar FM 87.9 Muriaé</option>
           </select>
         </div>
-        <div class="field-group"><label>Selo / Chapéu</label><input class="field-input" id="f_badge" value="${item?.badge || "NOTÍCIAS"}" required></div>
+        <div class="field-group">
+          <label>Adicionar Selo / Chapéu (digite para sugerir ou criar)</label>
+          <div style="display:flex;gap:8px;position:relative">
+            <input class="field-input" id="f_badge" placeholder="Ex.: EVENTOS, POLÍTICA, ESPORTES..." autocomplete="off">
+            <button type="button" class="btn-secondary" id="f_addTagBtn">+ Selo</button>
+          </div>
+          <div id="f_tagSuggestions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+        </div>
       </div>
+
+      <div class="field-group">
+        <label>Selos Aplicados Nesta Matéria (o 1º será o selo principal)</label>
+        <div id="f_selectedTagsBox" style="display:flex;flex-wrap:wrap;gap:8px;min-height:34px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#f8fafc"></div>
+      </div>
+
       <div class="field-group"><label>Manchete (Título)</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
       <div class="field-group"><label>Subtítulo</label><input class="field-input" id="f_sub" value="${item?.subtitle || ""}"></div>
       ${imageInputBlock("f_img", "Foto de Capa", item?.image || "")}
       <div class="field-group"><label>Texto Completo da Matéria</label><textarea class="field-input" id="f_content" rows="7" required>${item?.content || ""}</textarea></div>
+
+      <div class="field-group">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+          <label style="margin:0">Fotos no Meio da Matéria</label>
+          <button type="button" class="btn-secondary" id="f_addPhotoBtn">+ Adicionar Foto no Corpo</button>
+        </div>
+        <div id="f_midPhotosList"></div>
+      </div>
+
       <div class="form-grid-2">
         <div class="field-group"><label>Rótulo de Data</label><input class="field-input" id="f_date" value="${item?.dateLabel || "Hoje"}"></div>
         <div class="field-group" style="display:flex;align-items:center;gap:8px;padding-top:24px">
@@ -261,19 +399,138 @@ function openCollectionModal(col, item = null) {
       </div>
       <button type="submit" class="btn-primary">Publicar Matéria</button>
     `;
+
+    const badgeInput = document.getElementById("f_badge");
+    const suggestionsBox = document.getElementById("f_tagSuggestions");
+    const selectedTagsBox = document.getElementById("f_selectedTagsBox");
+    const midPhotosList = document.getElementById("f_midPhotosList");
+
+    function renderSelectedTags() {
+      if (!selectedTags.length) {
+        selectedTagsBox.innerHTML = `<span style="font-size:0.78rem;color:var(--muted)">Nenhum selo selecionado (usará NOTÍCIAS).</span>`;
+        return;
+      }
+      selectedTagsBox.innerHTML = selectedTags.map((tag, idx) => `
+        <span class="badge-pill" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px">
+          <span>${idx === 0 ? "★ " : ""}${tag}</span>
+          <button type="button" data-del-tag="${idx}" style="font-weight:800;color:inherit;line-height:1">×</button>
+        </span>
+      `).join("");
+    }
+
+    function renderTagSuggestions() {
+      const qKey = normalizeTagKey(badgeInput.value);
+      const allKnown = getKnownNewsTags();
+      const matches = allKnown.filter(tag => {
+        const tKey = normalizeTagKey(tag);
+        if (selectedTags.some(s => normalizeTagKey(s) === tKey)) return false;
+        if (!qKey) return true;
+        return tKey.includes(qKey);
+      }).slice(0, 8);
+
+      const exactMatch = allKnown.find(tag => normalizeTagKey(tag) === qKey);
+
+      let html = matches.map(tag => `
+        <button type="button" class="btn-secondary" data-pick-tag="${tag.replace(/"/g, "&quot;")}" style="padding:4px 10px;font-size:0.74rem">${tag}</button>
+      `).join("");
+
+      if (qKey && !exactMatch) {
+        const typedLabel = formatTagLabel(badgeInput.value);
+        html += `
+          <button type="button" class="btn-secondary" data-pick-tag="${typedLabel.replace(/"/g, "&quot;")}" style="padding:4px 10px;font-size:0.74rem;border-color:var(--primary);color:var(--primary)">
+            Criar selo "${typedLabel}"
+          </button>
+        `;
+      }
+
+      suggestionsBox.innerHTML = html;
+    }
+
+    function addTagValue(rawVal) {
+      const cleanLabel = formatTagLabel(rawVal);
+      const cleanKey = normalizeTagKey(cleanLabel);
+      if (!cleanKey) return;
+
+      const existingKnown = getKnownNewsTags().find(t => normalizeTagKey(t) === cleanKey);
+      const finalLabel = existingKnown || cleanLabel;
+
+      if (!selectedTags.some(s => normalizeTagKey(s) === cleanKey)) {
+        selectedTags.push(finalLabel);
+      }
+      badgeInput.value = "";
+      renderSelectedTags();
+      renderTagSuggestions();
+    }
+
+    function renderMidPhotos() {
+      midPhotosList.innerHTML = buildArticlePhotoRowsHtml(midPhotos);
+    }
+
+    document.getElementById("f_addTagBtn").addEventListener("click", () => addTagValue(badgeInput.value));
+    badgeInput.addEventListener("input", renderTagSuggestions);
+    badgeInput.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === ",") {
+        e.preventDefault();
+        addTagValue(badgeInput.value);
+      }
+    });
+
+    suggestionsBox.addEventListener("click", e => {
+      const btn = e.target.closest("[data-pick-tag]");
+      if (btn) addTagValue(btn.dataset.pickTag);
+    });
+
+    selectedTagsBox.addEventListener("click", e => {
+      const btn = e.target.closest("[data-del-tag]");
+      if (btn) {
+        selectedTags.splice(Number(btn.dataset.delTag), 1);
+        renderSelectedTags();
+        renderTagSuggestions();
+      }
+    });
+
+    document.getElementById("f_addPhotoBtn").addEventListener("click", () => {
+      midPhotos = collectArticlePhotoRows(form);
+      midPhotos.push({ url: "", caption: "", afterParagraph: (midPhotos.length + 1) * 2 });
+      renderMidPhotos();
+    });
+
+    midPhotosList.addEventListener("click", e => {
+      const btn = e.target.closest("[data-remove-photo]");
+      if (btn) {
+        midPhotos = collectArticlePhotoRows(form);
+        midPhotos.splice(Number(btn.dataset.removePhoto), 1);
+        renderMidPhotos();
+      }
+    });
+
+    renderSelectedTags();
+    renderTagSuggestions();
+    renderMidPhotos();
+
     form.onsubmit = async e => {
       e.preventDefault();
+      if (badgeInput.value.trim()) {
+        addTagValue(badgeInput.value);
+      }
+      const finalTags = selectedTags.length ? [...selectedTags] : ["NOTÍCIAS"];
+      const finalPhotos = collectArticlePhotoRows(form);
+
       const payload = {
         section: document.getElementById("f_sec").value,
-        badge: document.getElementById("f_badge").value,
+        badge: finalTags[0],
+        tags: finalTags,
         title: document.getElementById("f_title").value,
         subtitle: document.getElementById("f_sub").value,
         image: document.getElementById("f_img").value,
         content: document.getElementById("f_content").value,
+        midPhotos: finalPhotos,
         dateLabel: document.getElementById("f_date").value,
         featured: document.getElementById("f_feat").checked,
         createdAt: item?.createdAt || Date.now()
       };
+
+      await saveNewsTagsToDb(finalTags);
       isEdit ? await db.collection("news").doc(item.id).update(payload) : await db.collection("news").add(payload);
       closeEditorModal();
       notify("Matéria publicada.");
@@ -554,20 +811,24 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('news')">Publicar Matéria</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Capa</th><th>Editoria</th><th>Manchete</th><th>Data</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Data</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.news.map(n => `
-              <tr>
-                <td><img class="thumb-mini" src="${n.image}" alt=""></td>
-                <td><span class="badge-pill">${n.section || "ultimas"}</span></td>
-                <td><strong>${n.title}</strong></td>
-                <td>${n.dateLabel || "Hoje"}</td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("news", ${JSON.stringify(n).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('news','${n.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.news.map(n => {
+              const tags = Array.isArray(n.tags) && n.tags.length ? n.tags : [n.badge || "NOTÍCIAS"];
+              return `
+                <tr>
+                  <td><img class="thumb-mini" src="${n.image}" alt=""></td>
+                  <td><span class="badge-pill">${n.section || "ultimas"}</span></td>
+                  <td>${tags.map(t => `<span class="badge-pill" style="margin:2px">${t}</span>`).join("")}</td>
+                  <td><strong>${n.title}</strong></td>
+                  <td>${n.dateLabel || "Hoje"}</td>
+                  <td style="display:flex;gap:6px">
+                    <button class="btn-secondary" onclick='openCollectionModal("news", ${JSON.stringify(n).replace(/'/g, "&#39;")})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('news','${n.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -816,9 +1077,10 @@ function initAdminListeners() {
     if (adminState.tab === "launch") renderActiveTab();
   });
 
-  ["banners", "promos", "news", "artists", "topHits", "schedule", "feed", "listeners"].forEach(col => {
+  ["banners", "promos", "news", "news_tags", "artists", "topHits", "schedule", "feed", "listeners"].forEach(col => {
     db.collection(col).onSnapshot(snap => {
-      adminState[col] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const stateKey = col === "news_tags" ? "newsTags" : col;
+      adminState[stateKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderActiveTab();
     });
   });
