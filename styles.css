@@ -2006,6 +2006,22 @@ html.high-contrast .modal-box {
   line-height: 1.45;
 }
 
+.article-reader-card {
+  background: #ffffff;
+  color: var(--text-main);
+  width: 100%;
+  border-radius: 20px;
+  padding: 28px;
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-lg);
+}
+
+html.high-contrast .article-reader-card {
+  background: #0b0b0b;
+  color: #ffffff;
+  border-color: #262626;
+}
+
 /* Toast Notification */
 .toast-msg {
   position: fixed;
@@ -2074,4 +2090,5 @@ html.high-contrast .modal-box {
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
   .on-air-card { flex-direction: column; text-align: center; }
   .sticky-mini-player { width: 136px; right: 12px; bottom: 12px; }
+  .article-reader-card { padding: 20px 18px; }
 }
