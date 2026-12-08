@@ -1892,6 +1892,12 @@ html.high-contrast .player-bar {
   overflow-y: auto;
 }
 
+html.high-contrast .modal-box {
+  background: #0b0b0b;
+  color: #ffffff;
+  border: 1px solid #262626;
+}
+
 .modal-close {
   position: absolute;
   top: 18px;
@@ -1932,7 +1938,7 @@ html.high-contrast .player-bar {
   accent-color: var(--royal-800);
 }
 
-/* Article Detail Page */
+/* Article Detail & Inline Reader */
 .article-page-wrap {
   padding-top: 112px;
   padding-bottom: 64px;
@@ -1994,6 +2000,10 @@ html.high-contrast .player-bar {
   line-height: 1.8;
   margin-bottom: 18px;
   color: var(--text-main);
+}
+
+#articleReaderSection figure figcaption {
+  line-height: 1.45;
 }
 
 /* Toast Notification */
