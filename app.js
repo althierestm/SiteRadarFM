@@ -764,6 +764,78 @@ function renderArtists() {
   } catch (e) {}
 }
 
+function extractFirstImageFromHtml(htmlString) {
+  if (!htmlString) return "";
+  const match = String(htmlString).match(/<img[^>]+src=["']([^"']+)["']/i);
+  return match && match[1] ? match[1] : "";
+}
+
+function stripHtmlToText(htmlString) {
+  if (!htmlString) return "";
+  const tempDiv = document.createElement("div");
+  tempDiv.innerHTML = htmlString;
+  return (tempDiv.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function parseRssJsonItems(items, options = {}) {
+  const defaultSection = options.section || "ultimas";
+  const idPrefix = options.idPrefix || "rss";
+  const defaultSourceLabel = options.sourceLabel || state.settings.rssSourceLabel || "LIMEIRA NEWS";
+
+  return (Array.isArray(items) ? items : []).map((entry, index) => {
+    const title = (entry.title || "").trim();
+    const rawLink = (entry.link || entry.guid || "").trim();
+    const pubDateRaw = (entry.pubDate || "").trim();
+    const parsedTime = pubDateRaw ? Date.parse(pubDateRaw.replace(" ", "T")) : Date.now() - index * 60000;
+    const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
+
+    const categories = Array.isArray(entry.categories)
+      ? entry.categories.map(c => String(c || "").trim()).filter(Boolean)
+      : [];
+
+    const isSport = categories.some(c => c.toLowerCase().includes("esporte"));
+    const isMusic = defaultSection === "musica" || categories.some(c => {
+      const low = c.toLowerCase();
+      return low.includes("música") || low.includes("musica") || low.includes("evento") || low.includes("show");
+    });
+
+    const badgeLabel = isSport
+      ? "ESPORTE"
+      : isMusic
+        ? (options.sourceLabel || "MUNDO DA MÚSICA")
+        : defaultSourceLabel;
+
+    const rawHtml = entry.content || entry.description || "";
+    const plainText = stripHtmlToText(rawHtml);
+    const image =
+      entry.thumbnail ||
+      entry.enclosure?.link ||
+      extractFirstImageFromHtml(rawHtml) ||
+      state.settings.logoUrl;
+
+    const authorName = (entry.author || defaultSourceLabel || "Redação Radar").trim();
+    const dateLabel = pubDateRaw ? formatFixedBrasiliaDate(createdAt) : defaultSourceLabel;
+
+    return {
+      id: `${idPrefix}-${index}-${createdAt}`,
+      section: defaultSection,
+      featured: false,
+      author: authorName,
+      badge: badgeLabel,
+      tags: categories.length ? [badgeLabel, ...categories.slice(0, 3)] : [badgeLabel],
+      title: title || "Matéria Radar FM",
+      subtitle: plainText.slice(0, 180),
+      content: plainText,
+      image,
+      dateLabel,
+      publishedAt: createdAt,
+      createdAt,
+      externalUrl: rawLink,
+      isRss: true
+    };
+  }).filter(item => Boolean(item.title));
+}
+
 function parseRssItems(xmlText, options = {}) {
   const parser = new DOMParser();
   const xmlDoc = parser.parseFromString(xmlText, "application/xml");
@@ -802,19 +874,17 @@ function parseRssItems(xmlText, options = {}) {
         ? (options.sourceLabel || "MUNDO DA MÚSICA")
         : defaultSourceLabel;
 
-    const rawDesc = node.querySelector("content, description, summary")?.textContent || "";
-    const tempDiv = document.createElement("div");
-    tempDiv.innerHTML = rawDesc;
-    const plainText = (tempDiv.textContent || "").replace(/\s+/g, " ").trim();
+    const encodedContent = node.getElementsByTagName("content:encoded")[0]?.textContent || "";
+    const rawDesc = encodedContent || node.querySelector("content, description, summary")?.textContent || "";
+    const plainText = stripHtmlToText(rawDesc);
 
     const mediaNode =
       node.querySelector("enclosure[url]") ||
       node.getElementsByTagName("media:content")[0] ||
       node.getElementsByTagName("media:thumbnail")[0];
-    const imgMatch = rawDesc.match(/<img[^>]+src=["']([^"']+)["']/i);
     const image =
       mediaNode?.getAttribute("url") ||
-      (imgMatch && imgMatch[1]) ||
+      extractFirstImageFromHtml(rawDesc) ||
       state.settings.logoUrl;
 
     const authorName = (
@@ -847,7 +917,17 @@ function parseRssItems(xmlText, options = {}) {
   }).filter(item => Boolean(item.title));
 }
 
-async function fetchXmlWithCorsFallback(targetUrl) {
+async function fetchFeedArticles(targetUrl, options = {}) {
+  try {
+    const apiRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetUrl)}`);
+    if (apiRes.ok) {
+      const jsonData = await apiRes.json();
+      if (jsonData && jsonData.status === "ok" && Array.isArray(jsonData.items) && jsonData.items.length) {
+        return parseRssJsonItems(jsonData.items, options);
+      }
+    }
+  } catch (e) {}
+
   const endpoints = [
     `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
     `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
@@ -860,11 +940,12 @@ async function fetchXmlWithCorsFallback(targetUrl) {
       if (!response.ok) continue;
       const xmlText = await response.text();
       if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item") || xmlText.includes("<entry"))) {
-        return xmlText;
+        const parsed = parseRssItems(xmlText, options);
+        if (parsed.length) return parsed;
       }
     } catch (e) {}
   }
-  return null;
+  return [];
 }
 
 async function fetchRssNews() {
@@ -875,40 +956,40 @@ async function fetchRssNews() {
     return;
   }
 
-  const xmlText = await fetchXmlWithCorsFallback(targetUrl);
-  if (xmlText) {
-    state.rssNews = parseRssItems(xmlText, {
-      section: "ultimas",
-      idPrefix: "rss-news",
-      sourceLabel: state.settings.rssSourceLabel || "LIMEIRA NEWS"
-    });
-  } else {
-    state.rssNews = [];
-  }
+  state.rssNews = await fetchFeedArticles(targetUrl, {
+    section: "ultimas",
+    idPrefix: "rss-news",
+    sourceLabel: state.settings.rssSourceLabel || "LIMEIRA NEWS"
+  });
 
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
 async function fetchMusicRssNews() {
-  const targetUrl = state.settings.musicRssUrl || "https://www.antena1.com.br/feed/atom/musica";
-  if (state.settings.enableMusicRssNews === false || !targetUrl) {
+  if (state.settings.enableMusicRssNews === false) {
     state.rssMusicNews = [];
     renderNewsSections();
     return;
   }
 
-  const xmlText = await fetchXmlWithCorsFallback(targetUrl);
-  if (xmlText) {
-    state.rssMusicNews = parseRssItems(xmlText, {
+  const candidateFeeds = [
+    state.settings.musicRssUrl,
+    "https://www.tenhomaisdiscosqueamigos.com/feed/",
+    "https://rollingstone.com.br/feed/"
+  ].filter(Boolean);
+
+  let loadedItems = [];
+  for (const feedUrl of candidateFeeds) {
+    loadedItems = await fetchFeedArticles(feedUrl, {
       section: "musica",
       idPrefix: "rss-music",
       sourceLabel: state.settings.musicRssSourceLabel || "MUNDO DA MÚSICA"
-    }).slice(0, 12);
-  } else {
-    state.rssMusicNews = [];
+    });
+    if (loadedItems.length) break;
   }
 
+  state.rssMusicNews = loadedItems.slice(0, 12);
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
