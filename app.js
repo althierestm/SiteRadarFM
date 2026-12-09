@@ -26,6 +26,54 @@ const state = {
   activeArticleId: null
 };
 
+const CATEGORY_COLORS = {
+  esporte: {
+    main: "#16a34a",
+    softBg: "rgba(22, 163, 74, 0.12)",
+    textOnPill: "#ffffff"
+  },
+  musica: {
+    main: "#ea580c",
+    softBg: "rgba(234, 88, 12, 0.12)",
+    textOnPill: "#ffffff"
+  },
+  geral: {
+    main: "#0524a2",
+    softBg: "rgba(5, 36, 162, 0.12)",
+    textOnPill: "#ffffff"
+  }
+};
+
+function getCategoryTheme(item, labelOverride = "") {
+  if (!item && !labelOverride) return CATEGORY_COLORS.geral;
+  const sec = String(item?.section || "").toLowerCase();
+  const badge = String(labelOverride || item?.badge || "").toLowerCase();
+  const tagsStr = Array.isArray(item?.tags) ? item.tags.join(" ").toLowerCase() : "";
+  const combined = `${sec} ${badge} ${tagsStr}`;
+
+  if (
+    sec === "institucional" ||
+    combined.includes("esporte") ||
+    combined.includes("futebol")
+  ) {
+    return CATEGORY_COLORS.esporte;
+  }
+
+  if (
+    sec === "musica" ||
+    combined.includes("música") ||
+    combined.includes("musica") ||
+    combined.includes("evento") ||
+    combined.includes("show") ||
+    combined.includes("lançamento") ||
+    combined.includes("lancamento")
+  ) {
+    return CATEGORY_COLORS.musica;
+  }
+
+  return CATEGORY_COLORS.geral;
+}
+
 const audioEl = document.getElementById("radioAudio");
 let rdsEventSource = null;
 let lastRdsString = "";
@@ -525,6 +573,22 @@ function parseRssItems(xmlText) {
     const parsedTime = pubDateRaw ? Date.parse(pubDateRaw) : Date.now() - index * 60000;
     const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
 
+    const categories = Array.from(node.querySelectorAll("category"))
+      .map(c => (c.textContent || "").trim())
+      .filter(Boolean);
+
+    const isSport = categories.some(c => c.toLowerCase().includes("esporte"));
+    const isMusic = categories.some(c => {
+      const low = c.toLowerCase();
+      return low.includes("música") || low.includes("musica") || low.includes("evento") || low.includes("show");
+    });
+
+    const badgeLabel = isSport
+      ? "ESPORTE"
+      : isMusic
+        ? "MÚSICA & EVENTOS"
+        : (state.settings.rssSourceLabel || "LIMEIRA NEWS");
+
     const rawDesc = node.querySelector("description, summary")?.textContent || "";
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = rawDesc;
@@ -552,8 +616,8 @@ function parseRssItems(xmlText) {
       id: `rss-${index}-${createdAt}`,
       section: "ultimas",
       featured: false,
-      badge: state.settings.rssSourceLabel || "LIMEIRA NEWS",
-      tags: [state.settings.rssSourceLabel || "LIMEIRA NEWS"],
+      badge: badgeLabel,
+      tags: categories.length ? [badgeLabel, ...categories] : [badgeLabel],
       title: title || "Matéria Limeira News",
       subtitle: plainText.slice(0, 160),
       content: plainText,
@@ -689,7 +753,10 @@ function renderArticleReader(articleId, shouldScroll = true) {
 
   const tagsRow = document.getElementById("readerTagsRow");
   if (tagsRow) {
-    tagsRow.innerHTML = tags.map(t => `<span class="news-pill-tag">${t}</span>`).join("");
+    tagsRow.innerHTML = tags.map(t => {
+      const theme = getCategoryTheme(item, t);
+      return `<span class="news-pill-tag" style="background:${theme.main};color:${theme.textOnPill}">${t}</span>`;
+    }).join("");
   }
 
   const titleEl = document.getElementById("readerTitle");
@@ -787,6 +854,18 @@ function extractArticleIdFromHref(href) {
   return null;
 }
 
+function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
+  const grid = document.getElementById(gridId);
+  if (!grid) return;
+  const parent = grid.parentElement;
+  if (!parent) return;
+  const heading = parent.querySelector(".section-kicker, .section-eyebrow, .sec-kicker, h2, h3, .section-title");
+  if (heading) {
+    heading.style.color = colorHex;
+    if (textOverride) heading.textContent = textOverride;
+  }
+}
+
 function renderNewsSections() {
   const combinedUltimas = [
     ...state.news.filter(n => n.section === "ultimas" || !n.section),
@@ -796,54 +875,70 @@ function renderNewsSections() {
   const heroNews = combinedUltimas.find(n => n.featured) || combinedUltimas[0];
   const sideNews = combinedUltimas.filter(n => n.id !== (heroNews && heroNews.id)).slice(0, 4);
 
+  styleSectionHeadingAbove("latestNewsWrap", CATEGORY_COLORS.geral.main);
+
   const latestWrap = document.getElementById("latestNewsWrap");
   if (latestWrap && heroNews) {
+    const heroTheme = getCategoryTheme(heroNews);
     latestWrap.innerHTML = `
       <a href="${getArticleHref(heroNews)}" ${getArticleTargetAttr(heroNews)} class="news-hero-card">
         <img src="${heroNews.image}" alt="${heroNews.title}">
         <div class="news-hero-grad"></div>
         <div class="news-hero-body">
-          <span class="news-pill-tag">${heroNews.badge || "DESTAQUE"}</span>
+          <span class="news-pill-tag" style="background:${heroTheme.main};color:${heroTheme.textOnPill}">${heroNews.badge || "DESTAQUE"}</span>
           <h2>${heroNews.title}</h2>
         </div>
       </a>
       <div class="news-side-list">
-        ${sideNews.map(item => `
-          <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
-            <img class="news-side-thumb" src="${item.image}" alt="${item.title}">
-            <div>
-              <div class="news-side-kicker">${item.badge || "NOTÍCIAS"}</div>
-              <div class="news-side-title">${item.title}</div>
-              <div class="news-side-time">${item.dateLabel || "Hoje"}</div>
-            </div>
-          </a>
-        `).join("")}
+        ${sideNews.map(item => {
+          const itemTheme = getCategoryTheme(item);
+          return `
+            <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
+              <img class="news-side-thumb" src="${item.image}" alt="${item.title}">
+              <div>
+                <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
+                <div class="news-side-title">${item.title}</div>
+                <div class="news-side-time">${item.dateLabel || "Hoje"}</div>
+              </div>
+            </a>
+          `;
+        }).join("")}
       </div>
     `;
   }
 
   const sortedAll = [...state.news].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
+  styleSectionHeadingAbove("musicNewsGrid", CATEGORY_COLORS.musica.main);
   const musicList = sortedAll.filter(n => n.section === "musica").slice(0, 8);
   const musicGrid = document.getElementById("musicNewsGrid");
   if (musicGrid) {
-    musicGrid.innerHTML = musicList.map(item => `
-      <a href="${getArticleHref(item)}" class="news-card-std">
-        <img src="${item.image}" alt="${item.title}">
-        <h3>${item.title}</h3>
-      </a>
-    `).join("");
+    musicGrid.innerHTML = musicList.map(item => {
+      const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
+      return `
+        <a href="${getArticleHref(item)}" class="news-card-std">
+          <img src="${item.image}" alt="${item.title}">
+          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
+          <h3 style="margin-top:4px">${item.title}</h3>
+        </a>
+      `;
+    }).join("");
   }
 
+  styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "ESPORTE • RADAR FM 87.9 MURIAÉ");
   const instList = sortedAll.filter(n => n.section === "institucional").slice(0, 4);
   const instGrid = document.getElementById("institutionalNewsGrid");
   if (instGrid) {
-    instGrid.innerHTML = instList.map(item => `
-      <a href="${getArticleHref(item)}" class="news-card-std">
-        <img src="${item.image}" alt="${item.title}">
-        <h3>${item.title}</h3>
-      </a>
-    `).join("");
+    instGrid.innerHTML = instList.map(item => {
+      const eTheme = getCategoryTheme(item, item.badge || "ESPORTE");
+      return `
+        <a href="${getArticleHref(item)}" class="news-card-std">
+          <img src="${item.image}" alt="${item.title}">
+          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${eTheme.main};margin-top:8px">${item.badge || "ESPORTE"}</div>
+          <h3 style="margin-top:4px">${item.title}</h3>
+        </a>
+      `;
+    }).join("");
   }
 }
 
@@ -880,7 +975,7 @@ function renderLaunch() {
         `}
         <div class="launch-footer">
           <div>
-            <div class="launch-kicker">${kicker}</div>
+            <div class="launch-kicker" style="color:${CATEGORY_COLORS.musica.main}">${kicker}</div>
             <div class="launch-title">${title}</div>
           </div>
           <div class="launch-btns">
@@ -1167,15 +1262,18 @@ function runSearch(term) {
     box.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem">Nenhum resultado encontrado para "${term}".</p>`;
     return;
   }
-  box.innerHTML = matches.map(m => `
-    <a href="${getArticleHref(m)}" ${getArticleTargetAttr(m)} class="news-side-item">
-      <img class="news-side-thumb" src="${m.image}" alt="${m.title}">
-      <div>
-        <div class="news-side-kicker">${m.badge || "NOTÍCIA"}</div>
-        <div class="news-side-title">${m.title}</div>
-      </div>
-    </a>
-  `).join("");
+  box.innerHTML = matches.map(m => {
+    const mTheme = getCategoryTheme(m);
+    return `
+      <a href="${getArticleHref(m)}" ${getArticleTargetAttr(m)} class="news-side-item">
+        <img class="news-side-thumb" src="${m.image}" alt="${m.title}">
+        <div>
+          <div class="news-side-kicker" style="color:${mTheme.main};font-weight:800">${m.badge || "NOTÍCIA"}</div>
+          <div class="news-side-title">${m.title}</div>
+        </div>
+      </a>
+    `;
+  }).join("");
 }
 
 function bindFirestoreRealtime() {
