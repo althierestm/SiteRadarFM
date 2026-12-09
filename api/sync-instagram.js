@@ -42,7 +42,7 @@ async function resolveInstagramAccountId(token) {
     throw new Error(`Falha ao listar páginas: ${JSON.stringify(data)}`);
   }
 
-  const targetUsername = (process.env.IG_TARGET_USERNAME || "limeiranews")
+  const targetUsername = (process.env.IG_TARGET_USERNAME || "limeiranews_")
     .toLowerCase()
     .replace(/^@/, "");
 
