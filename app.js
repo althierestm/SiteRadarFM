@@ -109,6 +109,20 @@ function getCategoryTheme(item, labelOverride = "") {
   return CATEGORY_COLORS.geral;
 }
 
+function getSafeImageUrl(rawUrl) {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return state.settings.logoUrl || "";
+  if (clean.startsWith("http://") && window.location.protocol === "https:") {
+    return clean.replace(/^http:\/\//i, "https://");
+  }
+  return clean;
+}
+
+function getFallbackLogoAttr() {
+  const fallback = (state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl || "").replace(/"/g, "&quot;");
+  return `onerror="if(this.dataset.fbApplied)return;this.dataset.fbApplied='1';this.src='${fallback}'"`;
+}
+
 const audioEl = document.getElementById("radioAudio");
 let rdsEventSource = null;
 let lastRdsString = "";
@@ -701,7 +715,7 @@ function renderBanners() {
 
     container.innerHTML = list.map((b, idx) => `
       <div class="hero-slide ${idx === state.currentBanner ? "active" : ""}">
-        <img class="hero-bg" src="${b.image || state.settings.logoUrl || ""}" alt="${b.title || "Destaque"}">
+        <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
         <div class="hero-overlay"></div>
         <div class="container">
           <div class="hero-content">
@@ -738,7 +752,7 @@ function renderPromos() {
     const list = [...rawList].filter(p => p && (p.image || p.title)).sort((a, b) => (a.order || 0) - (b.order || 0));
     el.innerHTML = list.map(p => `
       <a href="${p.link || "#radar-maniacos"}" class="promo-card">
-        <img src="${p.image || state.settings.logoUrl || ""}" alt="${p.title || "Promoção"}">
+        <img src="${getSafeImageUrl(p.image)}" ${getFallbackLogoAttr()} alt="${p.title || "Promoção"}">
         <div class="promo-card-caption">
           <h3>${p.title || ""}</h3>
         </div>
@@ -756,7 +770,7 @@ function renderArtists() {
     el.innerHTML = list.map(a => `
       <div class="artist-item" onclick="searchByTerm('${(a.name || "").replace(/'/g, "")}')">
         <div class="artist-ring">
-          <img src="${a.image || state.settings.logoUrl || ""}" alt="${a.name || "Artista"}">
+          <img src="${getSafeImageUrl(a.image)}" ${getFallbackLogoAttr()} alt="${a.name || "Artista"}">
         </div>
         <div class="artist-name">${a.name || ""}</div>
       </div>
@@ -989,7 +1003,7 @@ async function fetchMusicRssNews() {
     if (loadedItems.length) break;
   }
 
-  state.rssMusicNews = loadedItems.slice(0, 12);
+  state.rssMusicNews = loadedItems.slice(0, 20);
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
@@ -1002,10 +1016,39 @@ function getArticleTargetAttr(item) {
   return "";
 }
 
+function getAllArticlesPool() {
+  return [...state.news, ...(state.rssNews || []), ...(state.rssMusicNews || [])];
+}
+
 function findArticleById(articleId) {
   if (!articleId) return null;
-  const pool = [...state.news, ...(state.rssNews || []), ...(state.rssMusicNews || [])];
-  return pool.find(n => String(n.id) === String(articleId)) || null;
+  return getAllArticlesPool().find(n => String(n.id) === String(articleId)) || null;
+}
+
+function getRelatedArticles(currentItem, limit = 4) {
+  if (!currentItem) return [];
+  const pool = getAllArticlesPool().filter(n => n && String(n.id) !== String(currentItem.id));
+  const currentTags = new Set(
+    (Array.isArray(currentItem.tags) ? currentItem.tags : [])
+      .map(t => String(t || "").toLowerCase().trim())
+      .filter(Boolean)
+  );
+  const currentSec = String(currentItem.section || "").toLowerCase();
+  const currentBadge = String(currentItem.badge || "").toLowerCase();
+
+  const scored = pool.map(item => {
+    let score = 0;
+    const itemTags = (Array.isArray(item.tags) ? item.tags : []).map(t => String(t || "").toLowerCase().trim());
+    itemTags.forEach(tag => {
+      if (currentTags.has(tag)) score += 4;
+    });
+    if (currentSec && String(item.section || "").toLowerCase() === currentSec) score += 3;
+    if (currentBadge && String(item.badge || "").toLowerCase() === currentBadge) score += 2;
+    return { item, score, createdAt: item.createdAt || 0 };
+  });
+
+  scored.sort((a, b) => (b.score - a.score) || (b.createdAt - a.createdAt));
+  return scored.slice(0, limit).map(entry => entry.item);
 }
 
 function applySeoForArticle(item) {
@@ -1037,7 +1080,7 @@ function applySeoForArticle(item) {
     "@type": "NewsArticle",
     "headline": item.title || "",
     "description": descText,
-    "image": item.image ? [item.image] : [],
+    "image": item.image ? [getSafeImageUrl(item.image)] : [],
     "author": {
       "@type": "Person",
       "name": authorName
@@ -1080,7 +1123,7 @@ function renderArticleBodyWithPhotos(item) {
     photosHere.forEach(ph => {
       html += `
         <figure style="margin:20px 0">
-          <img src="${ph.url}" alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+          <img src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
           ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
         </figure>
       `;
@@ -1093,7 +1136,7 @@ function renderArticleBodyWithPhotos(item) {
     .forEach(ph => {
       html += `
         <figure style="margin:20px 0">
-          <img src="${ph.url}" alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+          <img src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
           ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
         </figure>
       `;
@@ -1105,6 +1148,31 @@ function renderArticleBodyWithPhotos(item) {
 
   if (item.externalUrl) {
     html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa na fonte original</a></p>`;
+  }
+
+  const related = getRelatedArticles(item, 4);
+  if (related.length) {
+    const relTheme = getCategoryTheme(item);
+    html += `
+      <div id="relatedArticlesBox" style="margin-top:32px;padding-top:22px;border-top:1px solid rgba(15,23,42,0.12)">
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${relTheme.main};margin-bottom:12px">
+          VEJA TAMBÉM • SUGESTÕES RELACIONADAS
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">
+          ${related.map(rel => {
+            const theme = getCategoryTheme(rel);
+            const tagLabel = (Array.isArray(rel.tags) && rel.tags[0]) || rel.badge || "NOTÍCIAS";
+            return `
+              <a href="${getArticleHref(rel)}" class="news-card-std" style="display:flex;flex-direction:column;gap:6px;text-decoration:none">
+                <img src="${getSafeImageUrl(rel.image)}" ${getFallbackLogoAttr()} alt="${rel.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block">
+                <span style="font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${theme.main}">${tagLabel}</span>
+                <h4 style="margin:0;font-size:0.95rem;line-height:1.35">${rel.title || ""}</h4>
+              </a>
+            `;
+          }).join("")}
+        </div>
+      </div>
+    `;
   }
 
   return html || `<p>${item.title}</p>`;
@@ -1171,7 +1239,11 @@ function renderArticleReader(articleId, shouldScroll = true) {
 
   const coverEl = document.getElementById("readerCover");
   if (coverEl) {
-    coverEl.src = item.image || state.settings.logoUrl;
+    coverEl.src = getSafeImageUrl(item.image);
+    coverEl.onerror = () => {
+      coverEl.onerror = null;
+      coverEl.src = state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl;
+    };
     coverEl.alt = item.title || "";
   }
 
@@ -1265,6 +1337,39 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
   }
 }
 
+function ensureMusicCarouselControls(musicGrid) {
+  if (!musicGrid || !musicGrid.parentElement) return;
+  const parent = musicGrid.parentElement;
+
+  musicGrid.style.display = "flex";
+  musicGrid.style.flexWrap = "nowrap";
+  musicGrid.style.overflowX = "auto";
+  musicGrid.style.scrollBehavior = "smooth";
+  musicGrid.style.gap = "16px";
+  musicGrid.style.paddingBottom = "8px";
+  musicGrid.style.scrollbarWidth = "thin";
+
+  if (!document.getElementById("musicCarouselNav")) {
+    const navWrap = document.createElement("div");
+    navWrap.id = "musicCarouselNav";
+    navWrap.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px";
+    navWrap.innerHTML = `
+      <button type="button" id="musicNewsPrevBtn" aria-label="Matérias anteriores de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">‹</button>
+      <button type="button" id="musicNewsNextBtn" aria-label="Próximas matérias de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">›</button>
+    `;
+    parent.insertBefore(navWrap, musicGrid);
+
+    document.getElementById("musicNewsPrevBtn")?.addEventListener("click", () => {
+      const step = Math.max(280, musicGrid.clientWidth * 0.8);
+      musicGrid.scrollBy({ left: -step, behavior: "smooth" });
+    });
+    document.getElementById("musicNewsNextBtn")?.addEventListener("click", () => {
+      const step = Math.max(280, musicGrid.clientWidth * 0.8);
+      musicGrid.scrollBy({ left: step, behavior: "smooth" });
+    });
+  }
+}
+
 function renderNewsSections() {
   try {
     const newsSource = Array.isArray(state.news) && state.news.length ? state.news : (FALLBACK_CONTENT.news || []);
@@ -1283,7 +1388,7 @@ function renderNewsSections() {
       const heroTheme = getCategoryTheme(heroNews);
       latestWrap.innerHTML = `
         <a href="${getArticleHref(heroNews)}" ${getArticleTargetAttr(heroNews)} class="news-hero-card">
-          <img src="${heroNews.image || state.settings.logoUrl || ""}" alt="${heroNews.title || ""}">
+          <img src="${getSafeImageUrl(heroNews.image)}" ${getFallbackLogoAttr()} alt="${heroNews.title || ""}">
           <div class="news-hero-grad"></div>
           <div class="news-hero-body">
             <span class="news-pill-tag" style="background:${heroTheme.main};color:${heroTheme.textOnPill}">${heroNews.badge || "DESTAQUE"}</span>
@@ -1296,7 +1401,7 @@ function renderNewsSections() {
             const itemDate = resolveFixedArticleDateLabel(item);
             return `
               <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
-                <img class="news-side-thumb" src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+                <img class="news-side-thumb" src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
                 <div>
                   <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
                   <div class="news-side-title">${item.title || ""}</div>
@@ -1316,14 +1421,15 @@ function renderNewsSections() {
       ...sortedAll.filter(n => n.section === "musica"),
       ...(state.rssMusicNews || [])
     ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    const musicList = combinedMusic.slice(0, 8);
+    const musicList = combinedMusic.slice(0, 20);
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
+      ensureMusicCarouselControls(musicGrid);
       musicGrid.innerHTML = musicList.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
-          <a href="${getArticleHref(item)}" class="news-card-std">
-            <img src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+          <a href="${getArticleHref(item)}" class="news-card-std" style="flex:0 0 clamp(240px, 24vw, 290px);min-width:240px;display:flex;flex-direction:column">
+            <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;display:block">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
             <h3 style="margin-top:4px">${item.title || ""}</h3>
           </a>
@@ -1339,7 +1445,7 @@ function renderNewsSections() {
         const eTheme = getCategoryTheme(item, item.badge || "ESPORTE");
         return `
           <a href="${getArticleHref(item)}" class="news-card-std">
-            <img src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+            <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${eTheme.main};margin-top:8px">${item.badge || "ESPORTE"}</div>
             <h3 style="margin-top:4px">${item.title || ""}</h3>
           </a>
@@ -1360,7 +1466,7 @@ function renderLaunch() {
     const activeUrl = (clip && clip.youtubeUrl) ? clip.youtubeUrl : (base.youtubeUrl || "");
     const kicker = clip ? `CLIPE EM DESTAQUE — ${clip.artist || "LANÇAMENTO"}` : (base.kicker || "LANÇAMENTO");
     const title = (clip ? clip.title : base.title) || "Lançamento Radar FM";
-    const image = ((clip && clip.image) ? clip.image : base.image) || state.settings.logoUrl || "";
+    const image = getSafeImageUrl((clip && clip.image) ? clip.image : base.image);
     const embedSrc = clip && activeUrl ? buildYoutubeEmbedUrl(activeUrl, true) : "";
 
     el.innerHTML = `
@@ -1376,7 +1482,7 @@ function renderLaunch() {
             ></iframe>
           </div>
         ` : `
-          <img src="${image}" alt="${title}">
+          <img src="${image}" ${getFallbackLogoAttr()} alt="${title}">
           <div class="launch-grad"></div>
         `}
         <div class="launch-footer">
@@ -1434,7 +1540,7 @@ function renderTopHits() {
     const list = [...rawList].filter(h => h && (h.title || h.image)).sort((a, b) => (a.position || 0) - (b.position || 0));
     el.innerHTML = list.map((hit, idx) => `
       <div class="hit-card">
-        <img src="${hit.image || state.settings.logoUrl || ""}" alt="${hit.title || ""}">
+        <img src="${getSafeImageUrl(hit.image)}" ${getFallbackLogoAttr()} alt="${hit.title || ""}">
         <button
           type="button"
           class="hit-play-btn"
@@ -1535,7 +1641,7 @@ function renderSchedule(fromFirestore = false) {
             <p>${current.description || ""}</p>
           </div>
           <div class="on-air-host-col">
-            ${fromFirestore && current.hostImage ? `<img src="${current.hostImage}" alt="${current.host || ""}">` : ""}
+            ${fromFirestore && current.hostImage ? `<img src="${getSafeImageUrl(current.hostImage)}" ${getFallbackLogoAttr()} alt="${current.host || ""}">` : ""}
             <span>${current.host || ""}</span>
           </div>
         </div>
@@ -1581,7 +1687,7 @@ function renderFeed() {
     const list = [...rawList].filter(f => f && (f.image || f.caption)).sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 6);
     el.innerHTML = list.map(f => `
       <a href="${f.link || state.settings.instagramUrl}" target="_blank" rel="noopener" class="feed-reel-card">
-        <img src="${f.image || state.settings.logoUrl || ""}" alt="Feed Radar FM">
+        <img src="${getSafeImageUrl(f.image)}" ${getFallbackLogoAttr()} alt="Feed Radar FM">
         <div class="feed-reel-grad">
           <p>${f.caption || ""}</p>
         </div>
@@ -1685,7 +1791,7 @@ function runSearch(term) {
     box.innerHTML = "";
     return;
   }
-  const pool = [...state.news, ...(state.rssNews || []), ...(state.rssMusicNews || [])];
+  const pool = getAllArticlesPool();
   const matches = pool.filter(n =>
     (n.title || "").toLowerCase().includes(q) ||
     (n.subtitle || "").toLowerCase().includes(q)
@@ -1698,7 +1804,7 @@ function runSearch(term) {
     const mTheme = getCategoryTheme(m);
     return `
       <a href="${getArticleHref(m)}" ${getArticleTargetAttr(m)} class="news-side-item">
-        <img class="news-side-thumb" src="${m.image}" alt="${m.title}">
+        <img class="news-side-thumb" src="${getSafeImageUrl(m.image)}" ${getFallbackLogoAttr()} alt="${m.title}">
         <div>
           <div class="news-side-kicker" style="color:${mTheme.main};font-weight:800">${m.badge || "NOTÍCIA"}</div>
           <div class="news-side-title">${m.title}</div>
