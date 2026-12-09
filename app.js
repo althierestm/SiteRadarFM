@@ -925,7 +925,7 @@ function renderNewsSections() {
     }).join("");
   }
 
-  styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "ESPORTE • RADAR FM 87.9 MURIAÉ");
+  styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
   const instList = sortedAll.filter(n => n.section === "institucional").slice(0, 4);
   const instGrid = document.getElementById("institutionalNewsGrid");
   if (instGrid) {
