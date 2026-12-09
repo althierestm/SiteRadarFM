@@ -19,6 +19,7 @@ const state = {
   artists: [...(FALLBACK_CONTENT.artists || [])],
   news: [...(FALLBACK_CONTENT.news || [])],
   rssNews: [],
+  rssMusicNews: [],
   launch: { ...(FALLBACK_CONTENT.launch || {}) },
   activeLaunchClip: null,
   topHits: [...(FALLBACK_CONTENT.topHits || [])],
@@ -763,16 +764,20 @@ function renderArtists() {
   } catch (e) {}
 }
 
-function parseRssItems(xmlText) {
+function parseRssItems(xmlText, options = {}) {
   const parser = new DOMParser();
   const xmlDoc = parser.parseFromString(xmlText, "application/xml");
   const items = Array.from(xmlDoc.querySelectorAll("item, entry"));
+  const defaultSection = options.section || "ultimas";
+  const idPrefix = options.idPrefix || "rss";
+  const defaultSourceLabel = options.sourceLabel || state.settings.rssSourceLabel || "LIMEIRA NEWS";
 
   return items.map((node, index) => {
     const title = (node.querySelector("title")?.textContent || "").trim();
+    const linkNode = node.querySelector("link[rel='alternate']") || node.querySelector("link");
     const rawLink = (
-      node.querySelector("link")?.textContent ||
-      node.querySelector("link")?.getAttribute("href") ||
+      linkNode?.getAttribute("href") ||
+      linkNode?.textContent ||
       ""
     ).trim();
     const pubDateRaw = (
@@ -782,11 +787,11 @@ function parseRssItems(xmlText) {
     const createdAt = Number.isNaN(parsedTime) ? Date.now() - index * 60000 : parsedTime;
 
     const categories = Array.from(node.querySelectorAll("category"))
-      .map(c => (c.textContent || "").trim())
+      .map(c => (c.getAttribute("term") || c.textContent || "").trim())
       .filter(Boolean);
 
     const isSport = categories.some(c => c.toLowerCase().includes("esporte"));
-    const isMusic = categories.some(c => {
+    const isMusic = defaultSection === "musica" || categories.some(c => {
       const low = c.toLowerCase();
       return low.includes("música") || low.includes("musica") || low.includes("evento") || low.includes("show");
     });
@@ -794,13 +799,13 @@ function parseRssItems(xmlText) {
     const badgeLabel = isSport
       ? "ESPORTE"
       : isMusic
-        ? "MÚSICA & EVENTOS"
-        : (state.settings.rssSourceLabel || "LIMEIRA NEWS");
+        ? (options.sourceLabel || "MUNDO DA MÚSICA")
+        : defaultSourceLabel;
 
-    const rawDesc = node.querySelector("description, summary")?.textContent || "";
+    const rawDesc = node.querySelector("content, description, summary")?.textContent || "";
     const tempDiv = document.createElement("div");
     tempDiv.innerHTML = rawDesc;
-    const plainText = (tempDiv.textContent || "").trim();
+    const plainText = (tempDiv.textContent || "").replace(/\s+/g, " ").trim();
 
     const mediaNode =
       node.querySelector("enclosure[url]") ||
@@ -812,19 +817,25 @@ function parseRssItems(xmlText) {
       (imgMatch && imgMatch[1]) ||
       state.settings.logoUrl;
 
+    const authorName = (
+      node.querySelector("author > name, author, creator")?.textContent ||
+      defaultSourceLabel ||
+      "Redação Radar"
+    ).trim();
+
     const dateLabel = pubDateRaw
       ? formatFixedBrasiliaDate(createdAt)
-      : "Limeira News";
+      : defaultSourceLabel;
 
     return {
-      id: `rss-${index}-${createdAt}`,
-      section: "ultimas",
+      id: `${idPrefix}-${index}-${createdAt}`,
+      section: defaultSection,
       featured: false,
-      author: "Redação Radar",
+      author: authorName,
       badge: badgeLabel,
-      tags: categories.length ? [badgeLabel, ...categories] : [badgeLabel],
-      title: title || "Matéria Limeira News",
-      subtitle: plainText.slice(0, 160),
+      tags: categories.length ? [badgeLabel, ...categories.slice(0, 3)] : [badgeLabel],
+      title: title || "Matéria Radar FM",
+      subtitle: plainText.slice(0, 180),
       content: plainText,
       image,
       dateLabel,
@@ -836,16 +847,10 @@ function parseRssItems(xmlText) {
   }).filter(item => Boolean(item.title));
 }
 
-async function fetchRssNews() {
-  const targetUrl = state.settings.rssUrl || "https://www.limeiranews.com/blog-feed.xml";
-  if (state.settings.enableRssNews === false || !targetUrl) {
-    state.rssNews = [];
-    renderNewsSections();
-    return;
-  }
-
+async function fetchXmlWithCorsFallback(targetUrl) {
   const endpoints = [
     `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+    `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
     targetUrl
   ];
 
@@ -854,17 +859,58 @@ async function fetchRssNews() {
       const response = await fetch(endpoint);
       if (!response.ok) continue;
       const xmlText = await response.text();
-      if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
-        state.rssNews = parseRssItems(xmlText);
-        renderNewsSections();
-        if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
-        return;
+      if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item") || xmlText.includes("<entry"))) {
+        return xmlText;
       }
     } catch (e) {}
   }
+  return null;
+}
 
-  state.rssNews = [];
+async function fetchRssNews() {
+  const targetUrl = state.settings.rssUrl || "https://www.limeiranews.com/blog-feed.xml";
+  if (state.settings.enableRssNews === false || !targetUrl) {
+    state.rssNews = [];
+    renderNewsSections();
+    return;
+  }
+
+  const xmlText = await fetchXmlWithCorsFallback(targetUrl);
+  if (xmlText) {
+    state.rssNews = parseRssItems(xmlText, {
+      section: "ultimas",
+      idPrefix: "rss-news",
+      sourceLabel: state.settings.rssSourceLabel || "LIMEIRA NEWS"
+    });
+  } else {
+    state.rssNews = [];
+  }
+
   renderNewsSections();
+  if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
+}
+
+async function fetchMusicRssNews() {
+  const targetUrl = state.settings.musicRssUrl || "https://www.antena1.com.br/feed/atom/musica";
+  if (state.settings.enableMusicRssNews === false || !targetUrl) {
+    state.rssMusicNews = [];
+    renderNewsSections();
+    return;
+  }
+
+  const xmlText = await fetchXmlWithCorsFallback(targetUrl);
+  if (xmlText) {
+    state.rssMusicNews = parseRssItems(xmlText, {
+      section: "musica",
+      idPrefix: "rss-music",
+      sourceLabel: state.settings.musicRssSourceLabel || "MUNDO DA MÚSICA"
+    }).slice(0, 12);
+  } else {
+    state.rssMusicNews = [];
+  }
+
+  renderNewsSections();
+  if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
 function getArticleHref(item) {
@@ -877,7 +923,7 @@ function getArticleTargetAttr(item) {
 
 function findArticleById(articleId) {
   if (!articleId) return null;
-  const pool = [...state.news, ...(state.rssNews || [])];
+  const pool = [...state.news, ...(state.rssNews || []), ...(state.rssMusicNews || [])];
   return pool.find(n => String(n.id) === String(articleId)) || null;
 }
 
@@ -977,7 +1023,7 @@ function renderArticleBodyWithPhotos(item) {
   }
 
   if (item.externalUrl) {
-    html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler publicação original</a></p>`;
+    html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa na fonte original</a></p>`;
   }
 
   return html || `<p>${item.title}</p>`;
@@ -1185,7 +1231,11 @@ function renderNewsSections() {
     const sortedAll = [...newsSource].filter(n => n && (n.title || n.image)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
     styleSectionHeadingAbove("musicNewsGrid", CATEGORY_COLORS.musica.main);
-    const musicList = sortedAll.filter(n => n.section === "musica").slice(0, 8);
+    const combinedMusic = [
+      ...sortedAll.filter(n => n.section === "musica"),
+      ...(state.rssMusicNews || [])
+    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    const musicList = combinedMusic.slice(0, 8);
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
       musicGrid.innerHTML = musicList.map(item => {
@@ -1554,7 +1604,7 @@ function runSearch(term) {
     box.innerHTML = "";
     return;
   }
-  const pool = [...state.news, ...(state.rssNews || [])];
+  const pool = [...state.news, ...(state.rssNews || []), ...(state.rssMusicNews || [])];
   const matches = pool.filter(n =>
     (n.title || "").toLowerCase().includes(q) ||
     (n.subtitle || "").toLowerCase().includes(q)
@@ -1584,6 +1634,7 @@ function bindFirestoreRealtime() {
       applySettingsToDom();
       initRdsStream();
       fetchRssNews();
+      fetchMusicRssNews();
     }
   });
 
@@ -1644,6 +1695,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderFeed();
   initListenerLocationAndWeather();
   fetchRssNews();
+  fetchMusicRssNews();
   initRdsStream();
   bindFirestoreRealtime();
   recordSiteVisitAndPresence();
@@ -1712,6 +1764,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setInterval(() => stepBanner(1), 7000);
   setInterval(() => renderSchedule(true), 60000);
+  setInterval(() => {
+    fetchRssNews();
+    fetchMusicRssNews();
+  }, 600000);
 
   window.addEventListener("resize", updateAllRdsMarquees);
 
