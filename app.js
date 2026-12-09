@@ -23,7 +23,8 @@ const state = {
   },
   trackStats: {},
   fontScale: 1,
-  activeArticleId: null
+  activeArticleId: null,
+  userLocation: null
 };
 
 const CATEGORY_COLORS = {
@@ -43,6 +44,27 @@ const CATEGORY_COLORS = {
     textOnPill: "#ffffff"
   }
 };
+
+const STATE_NAME_TO_UF = {
+  "acre": "AC", "alagoas": "AL", "amapá": "AP", "amapa": "AP", "amazonas": "AM",
+  "bahia": "BA", "ceará": "CE", "ceara": "CE", "distrito federal": "DF",
+  "espírito santo": "ES", "espirito santo": "ES", "goiás": "GO", "goias": "GO",
+  "maranhão": "MA", "maranhao": "MA", "mato grosso": "MT",
+  "mato grosso do sul": "MS", "minas gerais": "MG", "pará": "PA", "para": "PA",
+  "paraíba": "PB", "paraiba": "PB", "paraná": "PR", "parana": "PR",
+  "pernambuco": "PE", "piauí": "PI", "piaui": "PI", "rio de janeiro": "RJ",
+  "rio grande do norte": "RN", "rio grande do sul": "RS", "rondônia": "RO", "rondonia": "RO",
+  "roraima": "RR", "santa catarina": "SC", "são paulo": "SP", "sao paulo": "SP",
+  "sergipe": "SE", "tocantins": "TO"
+};
+
+function normalizeUf(rawState = "", isoCode = "") {
+  const cleanIso = String(isoCode || "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(cleanIso)) return cleanIso;
+  const key = String(rawState || "").trim().toLowerCase();
+  if (STATE_NAME_TO_UF[key]) return STATE_NAME_TO_UF[key];
+  return String(rawState || "").trim().toUpperCase().slice(0, 2) || "MG";
+}
 
 function getCategoryTheme(item, labelOverride = "") {
   if (!item && !labelOverride) return CATEGORY_COLORS.geral;
@@ -78,6 +100,8 @@ const audioEl = document.getElementById("radioAudio");
 let rdsEventSource = null;
 let lastRdsString = "";
 let presenceIntervalId = null;
+let activeTimeSeconds = 0;
+let lastActiveTick = Date.now();
 
 function getBrasiliaDateKey(dateObj = new Date()) {
   const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -87,6 +111,28 @@ function getBrasiliaDateKey(dateObj = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function formatFixedBrasiliaDate(timestampMs) {
+  const ms = Number(timestampMs);
+  if (!ms || Number.isNaN(ms)) return "";
+  return new Date(ms).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo"
+  });
+}
+
+function resolveFixedArticleDateLabel(item) {
+  if (item && typeof item.dateLabel === "string" && item.dateLabel.trim() && item.dateLabel.trim().toLowerCase() !== "hoje") {
+    return item.dateLabel.trim();
+  }
+  const fixedTs = item?.publishedAt || item?.createdAt;
+  if (fixedTs) {
+    return formatFixedBrasiliaDate(fixedTs);
+  }
+  return item?.dateLabel || "Redação Radar";
+}
+
 function getVisitorSessionId() {
   let sid = sessionStorage.getItem("radar_visitor_sid");
   if (!sid) {
@@ -94,6 +140,23 @@ function getVisitorSessionId() {
     sessionStorage.setItem("radar_visitor_sid", sid);
   }
   return sid;
+}
+
+function detectDeviceInfo() {
+  const ua = navigator.userAgent || "";
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  let os = "Outro";
+  if (/iPhone|iPad|iPod/i.test(ua)) os = "iOS";
+  else if (/Android/i.test(ua)) os = "Android";
+  else if (/Windows/i.test(ua)) os = "Windows";
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = "macOS";
+  else if (/Linux/i.test(ua)) os = "Linux";
+
+  return {
+    os,
+    deviceType: isMobile ? "mobile" : "desktop",
+    language: navigator.language || "pt-BR"
+  };
 }
 
 function buildTrackDocId(artist, title) {
@@ -380,9 +443,9 @@ function initRdsStream() {
   } catch (e) {}
 }
 
-async function fetchMuriaeWeather() {
+async function fetchWeatherByCoords(lat, lon) {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${state.settings.latitude}&longitude=${state.settings.longitude}&current_weather=true`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`;
     const res = await fetch(url);
     const data = await res.json();
     if (data.current_weather && typeof data.current_weather.temperature === "number") {
@@ -390,6 +453,60 @@ async function fetchMuriaeWeather() {
       if (tempEl) tempEl.textContent = `${Math.round(data.current_weather.temperature)}°`;
     }
   } catch (e) {}
+}
+
+async function reverseGeocodeListener(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=10&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: { "Accept-Language": "pt-BR" }
+    });
+    const data = await res.json();
+    const addr = data?.address || {};
+    const city = addr.city || addr.town || addr.municipality || addr.village || addr.county || "";
+    const stateName = addr.state || addr.region || "";
+    const uf = normalizeUf(stateName, addr["ISO3166-2-lvl4"] ? addr["ISO3166-2-lvl4"].split("-")[1] : "");
+    const country = addr.country || "Brasil";
+    const countryCode = (addr.country_code || "BR").toUpperCase();
+
+    if (city || uf) {
+      state.userLocation = {
+        city: city || "Muriaé",
+        uf: uf || "MG",
+        country,
+        countryCode,
+        lat,
+        lon
+      };
+      const stateEl = document.getElementById("barState");
+      const cityEl = document.getElementById("barCityFreq");
+      if (stateEl && state.userLocation.uf) stateEl.textContent = state.userLocation.uf;
+      if (cityEl && state.userLocation.city) cityEl.textContent = `87.9 FM - ${state.userLocation.city.toUpperCase()}`;
+    }
+  } catch (e) {}
+}
+
+function initListenerLocationAndWeather() {
+  const fallbackLat = state.settings.latitude;
+  const fallbackLon = state.settings.longitude;
+  fetchWeatherByCoords(fallbackLat, fallbackLon);
+
+  if (!navigator.geolocation) return;
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      await Promise.all([
+        fetchWeatherByCoords(lat, lon),
+        reverseGeocodeListener(lat, lon)
+      ]);
+    },
+    () => {
+      fetchWeatherByCoords(fallbackLat, fallbackLon);
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+  );
 }
 
 async function voteCurrentTrack(type) {
@@ -456,10 +573,22 @@ async function voteCurrentTrack(type) {
   }
 }
 
+function flushActiveTime() {
+  if (document.visibilityState === "visible") {
+    const now = Date.now();
+    const deltaSec = Math.max(0, Math.min(60, Math.round((now - lastActiveTick) / 1000)));
+    activeTimeSeconds += deltaSec;
+    lastActiveTick = now;
+  } else {
+    lastActiveTick = Date.now();
+  }
+}
+
 async function recordSiteVisitAndPresence() {
   const sid = getVisitorSessionId();
   const dayKey = getBrasiliaDateKey();
   const visitSessionFlag = `radar_counted_visit_${dayKey}`;
+  const devInfo = detectDeviceInfo();
 
   if (!sessionStorage.getItem(visitSessionFlag)) {
     sessionStorage.setItem(visitSessionFlag, "1");
@@ -477,11 +606,25 @@ async function recordSiteVisitAndPresence() {
     } catch (e) {}
   }
 
+  document.addEventListener("visibilitychange", () => {
+    flushActiveTime();
+  });
+
   const sendPulse = () => {
+    flushActiveTime();
+    const loc = state.userLocation || {};
     db.collection("site_presence").doc(sid).set({
       sessionId: sid,
       lastSeen: Date.now(),
-      page: window.location.pathname || "/index.html"
+      page: window.location.pathname || "/index.html",
+      activeSeconds: activeTimeSeconds,
+      os: devInfo.os,
+      deviceType: devInfo.deviceType,
+      language: devInfo.language,
+      city: loc.city || "",
+      uf: loc.uf || "",
+      country: loc.country || "Brasil",
+      countryCode: loc.countryCode || "BR"
     }, { merge: true }).catch(() => {});
   };
 
@@ -605,17 +748,14 @@ function parseRssItems(xmlText) {
       state.settings.logoUrl;
 
     const dateLabel = pubDateRaw
-      ? new Date(createdAt).toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric"
-        })
+      ? formatFixedBrasiliaDate(createdAt)
       : "Limeira News";
 
     return {
       id: `rss-${index}-${createdAt}`,
       section: "ultimas",
       featured: false,
+      author: "Redação Radar",
       badge: badgeLabel,
       tags: categories.length ? [badgeLabel, ...categories] : [badgeLabel],
       title: title || "Matéria Limeira News",
@@ -623,6 +763,7 @@ function parseRssItems(xmlText) {
       content: plainText,
       image,
       dateLabel,
+      publishedAt: createdAt,
       createdAt,
       externalUrl: rawLink,
       isRss: true
@@ -675,6 +816,60 @@ function findArticleById(articleId) {
   return pool.find(n => String(n.id) === String(articleId)) || null;
 }
 
+function applySeoForArticle(item) {
+  const baseTitle = "Radar FM 87.9";
+  if (!item) {
+    document.title = baseTitle;
+    const oldSchema = document.getElementById("radarArticleJsonLd");
+    if (oldSchema) oldSchema.remove();
+    return;
+  }
+
+  document.title = `${item.title} | ${baseTitle}`;
+  const descText = (item.seoDescription || item.subtitle || item.title || "").slice(0, 160);
+  let metaDesc = document.querySelector('meta[name="description"]');
+  if (!metaDesc) {
+    metaDesc = document.createElement("meta");
+    metaDesc.setAttribute("name", "description");
+    document.head.appendChild(metaDesc);
+  }
+  metaDesc.setAttribute("content", descText);
+
+  const authorName = (item.author || "Redação Radar").trim() || "Redação Radar";
+  const pubIso = item.publishedAt || item.createdAt
+    ? new Date(item.publishedAt || item.createdAt).toISOString()
+    : undefined;
+
+  const schemaData = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    "headline": item.title || "",
+    "description": descText,
+    "image": item.image ? [item.image] : [],
+    "author": {
+      "@type": "Person",
+      "name": authorName
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": state.settings.stationName || "Radar FM 87.9"
+    }
+  };
+  if (pubIso) {
+    schemaData.datePublished = pubIso;
+    schemaData.dateModified = pubIso;
+  }
+
+  let scriptEl = document.getElementById("radarArticleJsonLd");
+  if (!scriptEl) {
+    scriptEl = document.createElement("script");
+    scriptEl.id = "radarArticleJsonLd";
+    scriptEl.type = "application/ld+json";
+    document.head.appendChild(scriptEl);
+  }
+  scriptEl.textContent = JSON.stringify(schemaData);
+}
+
 function renderArticleBodyWithPhotos(item) {
   const rawContent = item.content || item.subtitle || "";
   const paragraphs = rawContent
@@ -712,6 +907,10 @@ function renderArticleBodyWithPhotos(item) {
       `;
     });
 
+  if (item.embedHtml && String(item.embedHtml).trim()) {
+    html += `<div class="article-embed-box" style="margin:20px 0;border-radius:12px;overflow:hidden">${item.embedHtml}</div>`;
+  }
+
   if (item.externalUrl) {
     html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler publicação original</a></p>`;
   }
@@ -742,12 +941,15 @@ function renderArticleReader(articleId, shouldScroll = true) {
   state.activeArticleId = articleId || null;
 
   if (!item) {
+    applySeoForArticle(null);
     homeSec.style.display = "";
     homeSec.style.opacity = "1";
     readerSec.style.display = "none";
     readerSec.style.opacity = "0";
     return;
   }
+
+  applySeoForArticle(item);
 
   const tags = Array.isArray(item.tags) && item.tags.length ? item.tags : [item.badge || "NOTÍCIAS"];
 
@@ -768,8 +970,12 @@ function renderArticleReader(articleId, shouldScroll = true) {
     subEl.style.display = item.subtitle ? "" : "none";
   }
 
+  const authorName = (item.author || "Redação Radar").trim() || "Redação Radar";
+  const fixedDate = resolveFixedArticleDateLabel(item);
   const dateEl = document.getElementById("readerDate");
-  if (dateEl) dateEl.textContent = item.dateLabel || "Hoje";
+  if (dateEl) {
+    dateEl.textContent = `${fixedDate} • Por ${authorName}`;
+  }
 
   const coverEl = document.getElementById("readerCover");
   if (coverEl) {
@@ -812,6 +1018,7 @@ function openArticleInline(articleId, updateUrl = true) {
 
 function closeArticleInline(updateUrl = true, anchorSelector = null) {
   state.activeArticleId = null;
+  applySeoForArticle(null);
   if (updateUrl) {
     try {
       const url = new URL(window.location.href);
@@ -892,13 +1099,14 @@ function renderNewsSections() {
       <div class="news-side-list">
         ${sideNews.map(item => {
           const itemTheme = getCategoryTheme(item);
+          const itemDate = resolveFixedArticleDateLabel(item);
           return `
             <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
               <img class="news-side-thumb" src="${item.image}" alt="${item.title}">
               <div>
                 <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
                 <div class="news-side-title">${item.title}</div>
-                <div class="news-side-time">${item.dateLabel || "Hoje"}</div>
+                <div class="news-side-time">${itemDate}</div>
               </div>
             </a>
           `;
@@ -1199,8 +1407,12 @@ function applySettingsToDom() {
     const el = document.getElementById(id);
     if (el && val !== undefined) el.textContent = val;
   };
-  setText("barState", s.stateUf || "MG");
-  setText("barCityFreq", s.cityLabel || "87.9 FM - MURIAÉ");
+  const activeUf = state.userLocation?.uf || s.stateUf || "MG";
+  const activeCityFreq = state.userLocation?.city
+    ? `87.9 FM - ${state.userLocation.city.toUpperCase()}`
+    : (s.cityLabel || "87.9 FM - MURIAÉ");
+  setText("barState", activeUf);
+  setText("barCityFreq", activeCityFreq);
   setText("maniacosHeading", s.promoClubTitle || "Radar Maníacos");
   setText("maniacosSub", s.promoClubSubtitle || "");
   setText("feedHandleLink", s.instagramHandle || "@radartvmg");
@@ -1335,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderTopHits();
   renderSchedule(false);
   renderFeed();
-  fetchMuriaeWeather();
+  initListenerLocationAndWeather();
   fetchRssNews();
   initRdsStream();
   bindFirestoreRealtime();
@@ -1484,3 +1696,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+```[cite: 13, 14, 15]
+
+Depois de subir esse `app.js` no GitHub e conferir o comportamento no portal, me mande o **`admin.js`** (e, se quiser, o **`admin.html`**) para montarmos o editor com sugestão inteligente de selos, autor com padrão `Redação Radar`, data fixada, fotos arrastáveis/posicionáveis, bloco HTML/incorporar, SEO e o painel de métricas (tempo médio, aparelhos/SO e países).
