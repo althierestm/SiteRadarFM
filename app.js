@@ -26,6 +26,7 @@ const state = {
   feed: [...(FALLBACK_CONTENT.feed || [])],
   currentBanner: 0,
   isPlaying: false,
+  miniExpanded: false,
   currentProgramTitle: "Programação Radar FM",
   currentTrack: {
     artist: "RADAR FM 87.9",
@@ -260,7 +261,39 @@ function applySmartMarqueeToBox(boxId) {
 }
 
 function updateAllRdsMarquees() {
-  ["rdsArtistBox", "rdsTitleBox", "miniArtistBox", "miniTitleBox", "studioRdsBox"].forEach(applySmartMarqueeToBox);
+  [
+    "rdsArtistBox",
+    "rdsTitleBox",
+    "miniArtistBox",
+    "miniTitleBox",
+    "miniBarArtistBox",
+    "miniBarTitleBox",
+    "studioRdsBox"
+  ].forEach(applySmartMarqueeToBox);
+}
+
+function toggleMiniPlayerExpand() {
+  const miniEl = document.getElementById("stickyMiniPlayer");
+  const btnEl = document.getElementById("miniToggleExpandBtn");
+  if (!miniEl) return;
+  state.miniExpanded = !state.miniExpanded;
+  miniEl.classList.toggle("expanded", state.miniExpanded);
+  if (btnEl) {
+    btnEl.setAttribute("aria-expanded", String(state.miniExpanded));
+    btnEl.title = state.miniExpanded ? "Recolher player" : "Expandir player em barra";
+  }
+  setTimeout(updateAllRdsMarquees, 80);
+}
+
+function syncVolumeControls(val) {
+  const clamped = Math.max(0, Math.min(1, parseFloat(val)));
+  if (audioEl) audioEl.volume = clamped;
+  ["volumeSlider", "miniBarVolumeSlider"].forEach(id => {
+    const slider = document.getElementById(id);
+    if (slider && parseFloat(slider.value) !== clamped) {
+      slider.value = String(clamped);
+    }
+  });
 }
 
 function syncStudioLiveInfo() {
@@ -325,7 +358,7 @@ function updatePlayIcons() {
   const playSvg = `<polygon points="6 4 20 12 6 20 6 4"/>`;
   const pauseSvg = `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`;
   const icon = state.isPlaying ? pauseSvg : playSvg;
-  ["mainPlayIcon", "miniPlayIcon", "modalPlayIcon"].forEach(id => {
+  ["mainPlayIcon", "miniPlayIcon", "miniBarPlayIcon", "modalPlayIcon"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = icon;
   });
@@ -376,6 +409,8 @@ function syncVoteButtonsForCurrentTrack() {
   const dislikeBtn = document.getElementById("dislikeTrackBtn");
   const studioLikeBtn = document.getElementById("studioLikeBtn");
   const studioDislikeBtn = document.getElementById("studioDislikeBtn");
+  const miniBarLikeBtn = document.getElementById("miniBarLikeBtn");
+  const miniBarDislikeBtn = document.getElementById("miniBarDislikeBtn");
 
   if (likeBtn) {
     likeBtn.classList.toggle("active", lastVote === "like");
@@ -392,6 +427,14 @@ function syncVoteButtonsForCurrentTrack() {
   if (studioDislikeBtn) {
     studioDislikeBtn.classList.toggle("active", lastVote === "dislike");
     studioDislikeBtn.disabled = Boolean(lastVote);
+  }
+  if (miniBarLikeBtn) {
+    miniBarLikeBtn.classList.toggle("active", lastVote === "like");
+    miniBarLikeBtn.disabled = Boolean(lastVote);
+  }
+  if (miniBarDislikeBtn) {
+    miniBarDislikeBtn.classList.toggle("active", lastVote === "dislike");
+    miniBarDislikeBtn.disabled = Boolean(lastVote);
   }
 
   if (studioLikeBtn) {
@@ -420,15 +463,15 @@ async function applyRdsMetadata(streamTitle) {
   const cover = await fetchTrackArtwork(`${artist} ${title}`);
   state.currentTrack = { artist, title, cover };
 
-  ["rdsArtist", "miniArtist", "modalArtist"].forEach(id => {
+  ["rdsArtist", "miniArtist", "miniBarArtist", "modalArtist"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.textContent = artist;
   });
-  ["rdsTitle", "miniTitle", "modalTitle"].forEach(id => {
+  ["rdsTitle", "miniTitle", "miniBarTitle", "modalTitle"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.textContent = title;
   });
-  ["rdsCover", "miniCover", "modalCover"].forEach(id => {
+  ["rdsCover", "miniCover", "miniBarCover", "modalCover"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = cover;
   });
@@ -491,8 +534,10 @@ async function reverseGeocodeListener(lat, lon) {
       };
       const stateEl = document.getElementById("barState");
       const cityEl = document.getElementById("barCityFreq");
+      const miniBarCityEl = document.getElementById("miniBarCity");
       if (stateEl && state.userLocation.uf) stateEl.textContent = state.userLocation.uf;
       if (cityEl && state.userLocation.city) cityEl.textContent = state.userLocation.city.toUpperCase();
+      if (miniBarCityEl && state.userLocation.city) miniBarCityEl.textContent = state.userLocation.city.toUpperCase();
     }
   } catch (e) {}
 }
@@ -1416,7 +1461,7 @@ function renderFeed() {
 
 function applySettingsToDom() {
   const s = state.settings;
-  ["headerLogo", "rdsCover", "miniCover", "modalCover"].forEach(id => {
+  ["headerLogo", "rdsCover", "miniCover", "miniBarCover", "modalCover"].forEach(id => {
     const el = document.getElementById(id);
     if (el && s.logoUrl) el.src = s.logoUrl;
   });
@@ -1444,6 +1489,7 @@ function applySettingsToDom() {
     : fallbackCity.toUpperCase();
   setText("barState", activeUf);
   setText("barCityFreq", activeCity);
+  setText("miniBarCity", activeCity);
   setText("maniacosHeading", s.promoClubTitle || "Radar Maníacos");
   setText("maniacosSub", s.promoClubSubtitle || "");
   setText("feedHandleLink", s.instagramHandle || "@radartvmg");
@@ -1678,6 +1724,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("mainPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("miniPlayBtn")?.addEventListener("click", toggleRadioStream);
+  document.getElementById("miniBarPlayBtn")?.addEventListener("click", toggleRadioStream);
+  document.getElementById("miniToggleExpandBtn")?.addEventListener("click", toggleMiniPlayerExpand);
   document.getElementById("modalPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("openStudioPlayerBtn")?.addEventListener("click", openStudioLiveTab);
   document.getElementById("openFullScheduleBtn")?.addEventListener("click", () => openModal("scheduleModal"));
@@ -1688,9 +1736,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("mobileMenuBtn")?.addEventListener("click", () => openModal("mobileNavModal"));
   document.getElementById("searchInput")?.addEventListener("input", e => runSearch(e.target.value));
 
-  document.getElementById("volumeSlider")?.addEventListener("input", e => {
-    if (audioEl) audioEl.volume = parseFloat(e.target.value);
-  });
+  document.getElementById("volumeSlider")?.addEventListener("input", e => syncVolumeControls(e.target.value));
+  document.getElementById("miniBarVolumeSlider")?.addEventListener("input", e => syncVolumeControls(e.target.value));
 
   document.getElementById("likeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("like"));
   document.getElementById("dislikeTrackBtn")?.addEventListener("click", () => voteCurrentTrack("dislike"));
