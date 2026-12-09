@@ -3,6 +3,10 @@
     {
       "path": "/api/sync-instagram",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/sync-esporte",
+      "schedule": "30 12 * * *"
     }
   ]
 }
