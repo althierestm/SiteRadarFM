@@ -86,6 +86,12 @@ button {
   background: none;
 }
 
+section[id],
+#launchContainer,
+#readerBodyAnchor {
+  scroll-margin-top: 96px;
+}
+
 .container {
   width: 100%;
   max-width: 1220px;
@@ -1149,6 +1155,12 @@ html.high-contrast .player-bar {
   background: var(--royal-900);
 }
 
+.launch-card.has-active-clip {
+  height: auto;
+  min-height: 440px;
+  display: block;
+}
+
 .launch-card img {
   position: absolute;
   inset: 0;
@@ -1176,6 +1188,11 @@ html.high-contrast .player-bar {
   color: #ffffff;
 }
 
+.launch-card.has-active-clip .launch-footer {
+  background: linear-gradient(180deg, rgba(3, 19, 88, 0.92) 0%, #031358 100%);
+  padding: 22px 28px;
+}
+
 .launch-kicker {
   font-size: 0.74rem;
   font-weight: 800;
@@ -1195,6 +1212,7 @@ html.high-contrast .player-bar {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .btn-outline-white {
@@ -1249,6 +1267,31 @@ html.high-contrast .player-bar {
 
 .hit-card:hover img {
   transform: scale(1.05);
+}
+
+.hit-play-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: rgba(5, 36, 162, 0.24);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hit-play-btn:hover,
+.hit-play-btn:focus-visible {
+  background: var(--royal-800);
+  transform: scale(1.06);
+  box-shadow: 0 6px 16px rgba(3, 19, 88, 0.45);
+  outline: none;
 }
 
 .hit-overlay {
