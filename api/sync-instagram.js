@@ -30,6 +30,10 @@ async function refreshFacebookToken(currentToken) {
 }
 
 async function resolveInstagramAccountId(token) {
+  if (process.env.IG_ACCOUNT_ID) {
+    return String(process.env.IG_ACCOUNT_ID).trim();
+  }
+
   const accountsUrl = `https://graph.facebook.com/${GRAPH_VERSION}/me/accounts?fields=id,name,instagram_business_account{id,username},connected_instagram_account{id,username}&access_token=${encodeURIComponent(token)}`;
   const res = await fetch(accountsUrl);
   const data = await res.json();
@@ -38,14 +42,28 @@ async function resolveInstagramAccountId(token) {
     throw new Error(`Falha ao listar páginas: ${JSON.stringify(data)}`);
   }
 
+  const targetUsername = (process.env.IG_TARGET_USERNAME || "limeiranews")
+    .toLowerCase()
+    .replace(/^@/, "");
+
+  const foundAccounts = [];
   for (const page of data.data) {
     const igObj = page.instagram_business_account || page.connected_instagram_account;
     if (igObj && igObj.id) {
-      return igObj.id;
+      foundAccounts.push({
+        pageName: page.name,
+        id: igObj.id,
+        username: (igObj.username || "").toLowerCase()
+      });
+      if (igObj.username && igObj.username.toLowerCase() === targetUsername) {
+        return igObj.id;
+      }
     }
   }
 
-  throw new Error("Nenhuma conta profissional do Instagram vinculada às páginas do Facebook foi encontrada.");
+  throw new Error(
+    `Conta @${targetUsername} não encontrada. Contas encontradas: ${JSON.stringify(foundAccounts)}`
+  );
 }
 
 module.exports = async (req, res) => {
@@ -60,14 +78,16 @@ module.exports = async (req, res) => {
     const configSnap = await configRef.get();
     const savedData = configSnap.exists ? configSnap.data() : {};
 
-    let token = savedData.accessToken || process.env.IG_ACCESS_TOKEN;
+    let token = process.env.IG_ACCESS_TOKEN || savedData.accessToken;
     if (!token) {
       return res.status(400).json({ ok: false, error: "IG_ACCESS_TOKEN não configurado" });
     }
 
+    const tokenChanged = Boolean(process.env.IG_ACCESS_TOKEN && process.env.IG_ACCESS_TOKEN !== savedData.accessToken);
     const lastRefresh = savedData.lastTokenRefresh || 0;
     const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-    if (Date.now() - lastRefresh > sevenDaysMs) {
+
+    if (tokenChanged || Date.now() - lastRefresh > sevenDaysMs) {
       const renewed = await refreshFacebookToken(token);
       if (renewed) {
         token = renewed;
@@ -76,17 +96,10 @@ module.exports = async (req, res) => {
           lastTokenRefresh: Date.now()
         }, { merge: true });
       }
-    } else if (!savedData.accessToken) {
-      await configRef.set({
-        accessToken: token,
-        lastTokenRefresh: Date.now()
-      }, { merge: true });
     }
 
-    const igAccountId = savedData.igAccountId || await resolveInstagramAccountId(token);
-    if (!savedData.igAccountId) {
-      await configRef.set({ igAccountId }, { merge: true });
-    }
+    const igAccountId = await resolveInstagramAccountId(token);
+    await configRef.set({ igAccountId, targetUsername: "limeiranews" }, { merge: true });
 
     const fields = "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp";
     const mediaUrl = `https://graph.facebook.com/${GRAPH_VERSION}/${igAccountId}/media?fields=${fields}&limit=6&access_token=${encodeURIComponent(token)}`;
@@ -105,7 +118,7 @@ module.exports = async (req, res) => {
         ? (post.thumbnail_url || post.media_url)
         : (post.media_url || post.thumbnail_url);
 
-      const cleanCaption = (post.caption || "Confira no Instagram @radartvmg")
+      const cleanCaption = (post.caption || "Confira no Instagram @limeiranews")
         .replace(/\s+/g, " ")
         .trim();
 
@@ -115,7 +128,7 @@ module.exports = async (req, res) => {
         igId: post.id,
         image: imageUrl || "",
         caption: cleanCaption,
-        link: post.permalink || "https://instagram.com/radartvmg",
+        link: post.permalink || "https://instagram.com/limeiranews",
         mediaType: post.media_type || "IMAGE",
         updatedAt: Date.now()
       });
@@ -134,6 +147,7 @@ module.exports = async (req, res) => {
     return res.status(200).json({
       ok: true,
       igAccountId,
+      username: "limeiranews",
       synced: posts.length,
       updatedAt: new Date().toISOString()
     });
