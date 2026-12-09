@@ -565,6 +565,10 @@ function openCollectionModal(col, item = null) {
       <div class="field-group"><label>Nome da Música</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
       <div class="field-group"><label>Artista</label><input class="field-input" id="f_art" value="${item?.artist || ""}" required></div>
       ${imageInputBlock("f_img", "Capa do Single / Álbum", item?.image || "")}
+      <div class="field-group">
+        <label>Link do Clipe no YouTube (toca no espaço Lançamento ao clicar)</label>
+        <input type="url" class="field-input" id="f_yt" value="${item?.youtubeUrl || ""}" placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/...">
+      </div>
       <button type="submit" class="btn-primary">Salvar Posição</button>
     `;
     form.onsubmit = async e => {
@@ -573,7 +577,8 @@ function openCollectionModal(col, item = null) {
         position: Number(document.getElementById("f_pos").value),
         title: document.getElementById("f_title").value,
         artist: document.getElementById("f_art").value,
-        image: document.getElementById("f_img").value
+        image: document.getElementById("f_img").value,
+        youtubeUrl: document.getElementById("f_yt").value.trim()
       };
       isEdit ? await db.collection("topHits").doc(item.id).update(payload) : await db.collection("topHits").add(payload);
       closeEditorModal();
@@ -900,7 +905,7 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('topHits')">Adicionar Música</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Posição</th><th>Capa</th><th>Música</th><th>Artista</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Posição</th><th>Capa</th><th>Música</th><th>Artista</th><th>Clipe (YouTube)</th><th>Ações</th></tr></thead>
           <tbody>
             ${adminState.topHits.sort((a, b) => a.position - b.position).map(t => `
               <tr>
@@ -908,6 +913,7 @@ function renderActiveTab() {
                 <td><img class="thumb-mini" src="${t.image}" alt=""></td>
                 <td><strong>${t.title}</strong></td>
                 <td>${t.artist}</td>
+                <td>${t.youtubeUrl ? `<a href="${t.youtubeUrl}" target="_blank" rel="noopener" class="badge-pill">YouTube</a>` : `<span style="color:var(--muted);font-size:0.76rem">Sem link</span>`}</td>
                 <td style="display:flex;gap:6px">
                   <button class="btn-secondary" onclick='openCollectionModal("topHits", ${JSON.stringify(t).replace(/'/g, "&#39;")})'>Editar</button>
                   <button class="btn-danger" onclick="deleteDoc('topHits','${t.id}')">Excluir</button>
