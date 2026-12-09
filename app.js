@@ -1004,7 +1004,7 @@ async function fetchMusicRssNews() {
     if (loadedItems.length) break;
   }
 
-  state.rssMusicNews = loadedItems.slice(0, 24);
+  state.rssMusicNews = loadedItems.slice(0, 40);
   state.musicPage = 0;
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
@@ -1361,7 +1361,6 @@ function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
     navWrap.id = "musicCarouselNav";
     navWrap.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px";
     navWrap.innerHTML = `
-      <span id="musicPageIndicator" style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-right:4px"></span>
       <button type="button" id="musicNewsPrevBtn" aria-label="Matérias anteriores de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">‹</button>
       <button type="button" id="musicNewsNextBtn" aria-label="Próximas matérias de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">›</button>
     `;
@@ -1369,9 +1368,7 @@ function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
   }
 
   const indicator = document.getElementById("musicPageIndicator");
-  if (indicator) {
-    indicator.textContent = `${state.musicPage + 1}/${Math.max(1, totalPages)}`;
-  }
+  if (indicator) indicator.remove();
 
   const prevBtn = document.getElementById("musicNewsPrevBtn");
   const nextBtn = document.getElementById("musicNewsNextBtn");
@@ -1429,7 +1426,7 @@ function renderNewsSections() {
     const combinedMusic = [
       ...sortedAll.filter(n => n.section === "musica"),
       ...(state.rssMusicNews || [])
-    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 24);
+    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 40);
 
     const pageSize = 8;
     const totalPages = Math.max(1, Math.ceil(combinedMusic.length / pageSize));
@@ -1440,7 +1437,7 @@ function renderNewsSections() {
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
       ensureMusicCarouselControls(musicGrid, totalPages);
-      const cardsHtml = pageItems.map(item => {
+      musicGrid.innerHTML = pageItems.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
           <a href="${getArticleHref(item)}" class="news-card-std">
@@ -1449,19 +1446,7 @@ function renderNewsSections() {
             <h3 style="margin-top:4px">${item.title || ""}</h3>
           </a>
         `;
-      });
-
-      if (totalPages > 1 && pageItems.length === pageSize) {
-        cardsHtml.push(`
-          <button type="button" onclick="stepMusicPage(1, ${totalPages})" class="news-card-std" style="border:1.5px dashed rgba(234,88,12,0.45);background:rgba(234,88,12,0.04);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:180px;cursor:pointer;padding:20px">
-            <span style="font-size:0.72rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${CATEGORY_COLORS.musica.main}">MUNDO DA MÚSICA</span>
-            <h3 style="margin-top:8px;color:${CATEGORY_COLORS.musica.main}">Ver mais matérias ›</h3>
-            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Página ${state.musicPage + 1} de ${totalPages}</p>
-          </button>
-        `);
-      }
-
-      musicGrid.innerHTML = cardsHtml.join("");
+      }).join("");
     }
 
     styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
