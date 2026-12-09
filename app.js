@@ -1341,13 +1341,30 @@ function ensureMusicCarouselControls(musicGrid) {
   if (!musicGrid || !musicGrid.parentElement) return;
   const parent = musicGrid.parentElement;
 
-  musicGrid.style.display = "flex";
-  musicGrid.style.flexWrap = "nowrap";
+  if (!document.getElementById("musicCarouselStyle")) {
+    const styleEl = document.createElement("style");
+    styleEl.id = "musicCarouselStyle";
+    styleEl.textContent = `
+      #musicNewsGrid {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      #musicNewsGrid::-webkit-scrollbar {
+        display: none;
+      }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
+  musicGrid.style.display = "grid";
+  musicGrid.style.gridTemplateRows = "repeat(2, auto)";
+  musicGrid.style.gridAutoFlow = "column";
+  musicGrid.style.gridAutoColumns = "minmax(240px, calc((100% - 48px) / 4))";
   musicGrid.style.overflowX = "auto";
+  musicGrid.style.overflowY = "hidden";
   musicGrid.style.scrollBehavior = "smooth";
   musicGrid.style.gap = "16px";
-  musicGrid.style.paddingBottom = "8px";
-  musicGrid.style.scrollbarWidth = "thin";
+  musicGrid.style.paddingBottom = "4px";
 
   if (!document.getElementById("musicCarouselNav")) {
     const navWrap = document.createElement("div");
@@ -1360,11 +1377,11 @@ function ensureMusicCarouselControls(musicGrid) {
     parent.insertBefore(navWrap, musicGrid);
 
     document.getElementById("musicNewsPrevBtn")?.addEventListener("click", () => {
-      const step = Math.max(280, musicGrid.clientWidth * 0.8);
+      const step = Math.max(260, musicGrid.clientWidth * 0.75);
       musicGrid.scrollBy({ left: -step, behavior: "smooth" });
     });
     document.getElementById("musicNewsNextBtn")?.addEventListener("click", () => {
-      const step = Math.max(280, musicGrid.clientWidth * 0.8);
+      const step = Math.max(260, musicGrid.clientWidth * 0.75);
       musicGrid.scrollBy({ left: step, behavior: "smooth" });
     });
   }
@@ -1428,7 +1445,7 @@ function renderNewsSections() {
       musicGrid.innerHTML = musicList.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
-          <a href="${getArticleHref(item)}" class="news-card-std" style="flex:0 0 clamp(240px, 24vw, 290px);min-width:240px;display:flex;flex-direction:column">
+          <a href="${getArticleHref(item)}" class="news-card-std" style="min-width:0;display:flex;flex-direction:column">
             <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;display:block">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
             <h3 style="margin-top:4px">${item.title || ""}</h3>
