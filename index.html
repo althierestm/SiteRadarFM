@@ -157,37 +157,305 @@
     </div>
   </div>
 
-  <div class="sticky-mini-player" id="stickyMiniPlayer">
-    <div class="mini-cover-wrap">
-      <img id="miniCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="No Ar">
-      <div class="mini-cover-grad"></div>
-      <div class="mini-vote-top">
-        <button onclick="voteCurrentTrack('dislike')" style="color:#ef3b3b" title="Não curti">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
-        </button>
-        <button onclick="voteCurrentTrack('like')" style="color:#16a34a" title="Curti">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
-        </button>
-      </div>
-      <div class="mini-track-overlay">
-        <div class="m-art rds-marquee-box" id="miniArtistBox">
-          <span class="rds-marquee-text" id="miniArtist">RADAR FM 87.9</span>
+  <!-- MINI PLAYER HÍBRIDO: ENCURTADO POR PADRÃO + EXPANDE EM BARRA ROYAL AO CLICAR NA SETINHA -->
+  <div class="sticky-mini-player" id="stickyMiniPlayer" aria-label="Player flutuante Radar FM">
+    <button
+      type="button"
+      class="mini-expand-handle"
+      id="miniToggleExpandBtn"
+      title="Expandir player em barra"
+      aria-label="Expandir ou recolher player"
+      aria-expanded="false"
+    >
+      <svg class="mini-handle-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+    </button>
+
+    <div class="mini-compact-view">
+      <div class="mini-cover-wrap">
+        <img id="miniCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="No Ar">
+        <div class="mini-cover-grad"></div>
+        <div class="mini-vote-top">
+          <button type="button" onclick="voteCurrentTrack('dislike')" style="color:#ef3b3b" title="Não curti">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+          </button>
+          <button type="button" onclick="voteCurrentTrack('like')" style="color:#16a34a" title="Curti">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+          </button>
         </div>
-        <div class="m-song rds-marquee-box" id="miniTitleBox">
-          <span class="rds-marquee-text" id="miniTitle">AO VIVO</span>
+        <div class="mini-track-overlay">
+          <div class="m-art rds-marquee-box" id="miniArtistBox">
+            <span class="rds-marquee-text" id="miniArtist">RADAR FM 87.9</span>
+          </div>
+          <div class="m-song rds-marquee-box" id="miniTitleBox">
+            <span class="rds-marquee-text" id="miniTitle">AO VIVO</span>
+          </div>
+        </div>
+      </div>
+      <div class="mini-bottom-bar">
+        <button type="button" class="mini-play-btn" id="miniPlayBtn" aria-label="Play ou Pause">
+          <svg id="miniPlayIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        </button>
+        <div>
+          <div class="live-dot-row" style="font-size:0.6rem"><span class="live-dot"></span><span>AO VIVO</span></div>
+          <div style="font-family:var(--font-display);font-weight:800;font-size:0.78rem;color:var(--royal-800)">87.9 FM</div>
         </div>
       </div>
     </div>
-    <div class="mini-bottom-bar">
-      <button class="mini-play-btn" id="miniPlayBtn" aria-label="Play ou Pause">
-        <svg id="miniPlayIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+
+    <div class="mini-bar-view">
+      <button type="button" class="mini-bar-play-btn" id="miniBarPlayBtn" aria-label="Play ou Pause na barra">
+        <svg id="miniBarPlayIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
       </button>
-      <div>
-        <div class="live-dot-row" style="font-size:0.6rem"><span class="live-dot"></span><span>AO VIVO</span></div>
-        <div style="font-family:var(--font-display);font-weight:800;font-size:0.78rem;color:var(--royal-800)">87.9 FM</div>
+
+      <img class="mini-bar-cover" id="miniBarCover" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Capa da Música">
+
+      <div class="mini-bar-track">
+        <div class="mini-bar-live-tag"><span class="live-dot"></span><span>AO VIVO · 87.9 FM</span></div>
+        <div class="mini-bar-title rds-marquee-box" id="miniBarTitleBox">
+          <span class="rds-marquee-text" id="miniBarTitle">A RÁDIO DE MURIAÉ</span>
+        </div>
+        <div class="mini-bar-artist rds-marquee-box" id="miniBarArtistBox">
+          <span class="rds-marquee-text" id="miniBarArtist">RADAR FM 87.9</span>
+        </div>
+      </div>
+
+      <div class="mini-bar-votes">
+        <button type="button" class="mini-bar-vote" id="miniBarDislikeBtn" onclick="voteCurrentTrack('dislike')" title="Não curti">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+        </button>
+        <button type="button" class="mini-bar-vote" id="miniBarLikeBtn" onclick="voteCurrentTrack('like')" title="Curti">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+        </button>
+      </div>
+
+      <div class="mini-bar-volume">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <input type="range" id="miniBarVolumeSlider" min="0" max="1" step="0.02" value="1" aria-label="Volume do player">
+      </div>
+
+      <div class="mini-bar-station">
+        <span id="miniBarCity">MURIAÉ</span>
+        <strong>87.9</strong>
       </div>
     </div>
   </div>
+
+  <style>
+    .sticky-mini-player {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 950;
+      display: flex;
+      align-items: center;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mini-expand-handle {
+      position: relative;
+      z-index: 2;
+      width: 22px;
+      height: 44px;
+      margin-right: -6px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px 0 0 999px;
+      background: linear-gradient(135deg, #0524a2 0%, #1e37d9 100%);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: -4px 6px 18px rgba(5, 36, 162, 0.28);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .mini-expand-handle:hover {
+      background: #1e37d9;
+    }
+
+    .mini-handle-chevron {
+      transition: transform 0.3s ease;
+    }
+
+    .sticky-mini-player.expanded .mini-handle-chevron {
+      transform: rotate(180deg);
+    }
+
+    .sticky-mini-player.expanded .mini-compact-view {
+      display: none;
+    }
+
+    .sticky-mini-player:not(.expanded) .mini-bar-view {
+      display: none;
+    }
+
+    .sticky-mini-player.expanded {
+      right: 50%;
+      transform: translateX(50%);
+      bottom: 16px;
+      width: min(92vw, 760px);
+    }
+
+    .mini-bar-view {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px 10px 20px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0524a2 0%, #053d94 55%, #1e37d9 100%);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 18px 45px rgba(5, 36, 162, 0.42);
+    }
+
+    .mini-bar-play-btn {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border: none;
+      border-radius: 999px;
+      background: #ef3b3b;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(239, 59, 59, 0.4);
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .mini-bar-play-btn:hover {
+      transform: scale(1.06);
+      background: #dc2626;
+    }
+
+    .mini-bar-cover {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .mini-bar-track {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mini-bar-live-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #dbe4ff;
+      line-height: 1.1;
+    }
+
+    .mini-bar-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 0.88rem;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .mini-bar-artist {
+      font-size: 0.74rem;
+      color: rgba(255, 255, 255, 0.82);
+      line-height: 1.2;
+    }
+
+    .mini-bar-votes {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mini-bar-vote {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    .mini-bar-vote:first-child {
+      color: #ef3b3b;
+    }
+
+    .mini-bar-vote:last-child {
+      color: #16a34a;
+    }
+
+    .mini-bar-vote:hover {
+      transform: scale(1.08);
+    }
+
+    .mini-bar-vote.active {
+      outline: 2px solid #ffffff;
+    }
+
+    .mini-bar-volume {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .mini-bar-volume input[type="range"] {
+      width: 72px;
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+
+    .mini-bar-station {
+      padding-left: 10px;
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
+      text-align: right;
+      line-height: 1.1;
+      flex-shrink: 0;
+    }
+
+    .mini-bar-station span {
+      display: block;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #dbe4ff;
+    }
+
+    .mini-bar-station strong {
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    @media (max-width: 700px) {
+      .mini-bar-volume,
+      .mini-bar-station {
+        display: none;
+      }
+
+      .mini-bar-view {
+        padding: 8px 12px 8px 16px;
+        gap: 8px;
+      }
+    }
+  </style>
 
   <div id="portalHomeSections" style="transition:opacity 0.25s ease">
     <section class="section-block" id="promocoes">
