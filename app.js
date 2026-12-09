@@ -1,18 +1,29 @@
 firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
+const FALLBACK_CONTENT = typeof DEFAULT_CONTENT === "object" && DEFAULT_CONTENT ? DEFAULT_CONTENT : {
+  banners: [],
+  promos: [],
+  artists: [],
+  news: [],
+  launch: {},
+  topHits: [],
+  schedule: [],
+  feed: []
+};
+
 const state = {
   settings: { ...RADAR_CONFIG.defaultSettings },
-  banners: [...DEFAULT_CONTENT.banners],
-  promos: [...DEFAULT_CONTENT.promos],
-  artists: [...DEFAULT_CONTENT.artists],
-  news: [...DEFAULT_CONTENT.news],
+  banners: [...(FALLBACK_CONTENT.banners || [])],
+  promos: [...(FALLBACK_CONTENT.promos || [])],
+  artists: [...(FALLBACK_CONTENT.artists || [])],
+  news: [...(FALLBACK_CONTENT.news || [])],
   rssNews: [],
-  launch: { ...DEFAULT_CONTENT.launch },
+  launch: { ...(FALLBACK_CONTENT.launch || {}) },
   activeLaunchClip: null,
-  topHits: [...DEFAULT_CONTENT.topHits],
-  schedule: [...DEFAULT_CONTENT.schedule],
-  feed: [...DEFAULT_CONTENT.feed],
+  topHits: [...(FALLBACK_CONTENT.topHits || [])],
+  schedule: [...(FALLBACK_CONTENT.schedule || [])],
+  feed: [...(FALLBACK_CONTENT.feed || [])],
   currentBanner: 0,
   isPlaying: false,
   currentProgramTitle: "Programação Radar FM",
@@ -270,12 +281,12 @@ function openStudioLiveTab() {
   const videoEl = document.getElementById("radarStudioVideo");
   const watermarkEl = document.getElementById("radarStudioWatermark");
 
-  if (watermarkEl && RADAR_STUDIO_CONFIG.watermarkLogoUrl) {
+  if (watermarkEl && typeof RADAR_STUDIO_CONFIG !== "undefined" && RADAR_STUDIO_CONFIG.watermarkLogoUrl) {
     watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl;
     watermarkEl.alt = RADAR_STUDIO_CONFIG.watermarkAlt || "Radar FM 87.9";
   }
 
-  if (videoEl && RADAR_STUDIO_CONFIG.studioVideoUrl) {
+  if (videoEl && typeof RADAR_STUDIO_CONFIG !== "undefined" && RADAR_STUDIO_CONFIG.studioVideoUrl) {
     videoEl.setAttribute("playsinline", "");
     videoEl.setAttribute("webkit-playsinline", "");
     videoEl.preload = "metadata";
@@ -634,33 +645,36 @@ async function recordSiteVisitAndPresence() {
 }
 
 function renderBanners() {
-  const container = document.getElementById("heroSlides");
-  if (!container) return;
-  const list = [...state.banners].sort((a, b) => (a.order || 0) - (b.order || 0));
-  if (!list.length) return;
-  if (state.currentBanner >= list.length) state.currentBanner = 0;
+  try {
+    const container = document.getElementById("heroSlides");
+    if (!container) return;
+    const rawList = Array.isArray(state.banners) && state.banners.length ? state.banners : (FALLBACK_CONTENT.banners || []);
+    const list = [...rawList].filter(b => b && (b.image || b.title)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!list.length) return;
+    if (state.currentBanner >= list.length) state.currentBanner = 0;
 
-  container.innerHTML = list.map((b, idx) => `
-    <div class="hero-slide ${idx === state.currentBanner ? "active" : ""}">
-      <img class="hero-bg" src="${b.image}" alt="${b.title}">
-      <div class="hero-overlay"></div>
-      <div class="container">
-        <div class="hero-content">
-          <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
-          <h1 class="hero-title">${b.title}</h1>
-          <div class="hero-actions">
-            <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
-            <button class="hero-arrow" onclick="stepBanner(-1)" aria-label="Slide anterior">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-            </button>
-            <button class="hero-arrow" onclick="stepBanner(1)" aria-label="Próximo slide">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
+    container.innerHTML = list.map((b, idx) => `
+      <div class="hero-slide ${idx === state.currentBanner ? "active" : ""}">
+        <img class="hero-bg" src="${b.image || state.settings.logoUrl || ""}" alt="${b.title || "Destaque"}">
+        <div class="hero-overlay"></div>
+        <div class="container">
+          <div class="hero-content">
+            <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
+            <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
+            <div class="hero-actions">
+              <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
+              <button class="hero-arrow" onclick="stepBanner(-1)" aria-label="Slide anterior">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <button class="hero-arrow" onclick="stepBanner(1)" aria-label="Próximo slide">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  `).join("");
+    `).join("");
+  } catch (e) {}
 }
 
 function stepBanner(dir) {
@@ -671,31 +685,37 @@ function stepBanner(dir) {
 }
 
 function renderPromos() {
-  const el = document.getElementById("promosGrid");
-  if (!el) return;
-  const list = [...state.promos].sort((a, b) => (a.order || 0) - (b.order || 0));
-  el.innerHTML = list.map(p => `
-    <a href="${p.link || "#radar-maniacos"}" class="promo-card">
-      <img src="${p.image}" alt="${p.title}">
-      <div class="promo-card-caption">
-        <h3>${p.title}</h3>
-      </div>
-    </a>
-  `).join("");
+  try {
+    const el = document.getElementById("promosGrid");
+    if (!el) return;
+    const rawList = Array.isArray(state.promos) && state.promos.length ? state.promos : (FALLBACK_CONTENT.promos || []);
+    const list = [...rawList].filter(p => p && (p.image || p.title)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    el.innerHTML = list.map(p => `
+      <a href="${p.link || "#radar-maniacos"}" class="promo-card">
+        <img src="${p.image || state.settings.logoUrl || ""}" alt="${p.title || "Promoção"}">
+        <div class="promo-card-caption">
+          <h3>${p.title || ""}</h3>
+        </div>
+      </a>
+    `).join("");
+  } catch (e) {}
 }
 
 function renderArtists() {
-  const el = document.getElementById("artistsTrack");
-  if (!el) return;
-  const list = [...state.artists].sort((a, b) => (a.order || 0) - (b.order || 0));
-  el.innerHTML = list.map(a => `
-    <div class="artist-item" onclick="searchByTerm('${(a.name || "").replace(/'/g, "")}')">
-      <div class="artist-ring">
-        <img src="${a.image}" alt="${a.name}">
+  try {
+    const el = document.getElementById("artistsTrack");
+    if (!el) return;
+    const rawList = Array.isArray(state.artists) && state.artists.length ? state.artists : (FALLBACK_CONTENT.artists || []);
+    const list = [...rawList].filter(a => a && (a.image || a.name)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    el.innerHTML = list.map(a => `
+      <div class="artist-item" onclick="searchByTerm('${(a.name || "").replace(/'/g, "")}')">
+        <div class="artist-ring">
+          <img src="${a.image || state.settings.logoUrl || ""}" alt="${a.name || "Artista"}">
+        </div>
+        <div class="artist-name">${a.name || ""}</div>
       </div>
-      <div class="artist-name">${a.name}</div>
-    </div>
-  `).join("");
+    `).join("");
+  } catch (e) {}
 }
 
 function parseRssItems(xmlText) {
@@ -1074,97 +1094,99 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
 }
 
 function renderNewsSections() {
-  const combinedUltimas = [
-    ...state.news.filter(n => n.section === "ultimas" || !n.section),
-    ...(state.rssNews || [])
-  ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  try {
+    const newsSource = Array.isArray(state.news) && state.news.length ? state.news : (FALLBACK_CONTENT.news || []);
+    const combinedUltimas = [
+      ...newsSource.filter(n => n && (n.section === "ultimas" || !n.section) && (n.title || n.image)),
+      ...(state.rssNews || [])
+    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-  const heroNews = combinedUltimas.find(n => n.featured) || combinedUltimas[0];
-  const sideNews = combinedUltimas.filter(n => n.id !== (heroNews && heroNews.id)).slice(0, 4);
+    const heroNews = combinedUltimas.find(n => n.featured) || combinedUltimas[0];
+    const sideNews = combinedUltimas.filter(n => n.id !== (heroNews && heroNews.id)).slice(0, 4);
 
-  styleSectionHeadingAbove("latestNewsWrap", CATEGORY_COLORS.geral.main);
+    styleSectionHeadingAbove("latestNewsWrap", CATEGORY_COLORS.geral.main);
 
-  const latestWrap = document.getElementById("latestNewsWrap");
-  if (latestWrap && heroNews) {
-    const heroTheme = getCategoryTheme(heroNews);
-    latestWrap.innerHTML = `
-      <a href="${getArticleHref(heroNews)}" ${getArticleTargetAttr(heroNews)} class="news-hero-card">
-        <img src="${heroNews.image}" alt="${heroNews.title}">
-        <div class="news-hero-grad"></div>
-        <div class="news-hero-body">
-          <span class="news-pill-tag" style="background:${heroTheme.main};color:${heroTheme.textOnPill}">${heroNews.badge || "DESTAQUE"}</span>
-          <h2>${heroNews.title}</h2>
+    const latestWrap = document.getElementById("latestNewsWrap");
+    if (latestWrap && heroNews) {
+      const heroTheme = getCategoryTheme(heroNews);
+      latestWrap.innerHTML = `
+        <a href="${getArticleHref(heroNews)}" ${getArticleTargetAttr(heroNews)} class="news-hero-card">
+          <img src="${heroNews.image || state.settings.logoUrl || ""}" alt="${heroNews.title || ""}">
+          <div class="news-hero-grad"></div>
+          <div class="news-hero-body">
+            <span class="news-pill-tag" style="background:${heroTheme.main};color:${heroTheme.textOnPill}">${heroNews.badge || "DESTAQUE"}</span>
+            <h2>${heroNews.title || ""}</h2>
+          </div>
+        </a>
+        <div class="news-side-list">
+          ${sideNews.map(item => {
+            const itemTheme = getCategoryTheme(item);
+            const itemDate = resolveFixedArticleDateLabel(item);
+            return `
+              <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
+                <img class="news-side-thumb" src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+                <div>
+                  <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
+                  <div class="news-side-title">${item.title || ""}</div>
+                  <div class="news-side-time">${itemDate}</div>
+                </div>
+              </a>
+            `;
+          }).join("")}
         </div>
-      </a>
-      <div class="news-side-list">
-        ${sideNews.map(item => {
-          const itemTheme = getCategoryTheme(item);
-          const itemDate = resolveFixedArticleDateLabel(item);
-          return `
-            <a href="${getArticleHref(item)}" ${getArticleTargetAttr(item)} class="news-side-item">
-              <img class="news-side-thumb" src="${item.image}" alt="${item.title}">
-              <div>
-                <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
-                <div class="news-side-title">${item.title}</div>
-                <div class="news-side-time">${itemDate}</div>
-              </div>
-            </a>
-          `;
-        }).join("")}
-      </div>
-    `;
-  }
-
-  const sortedAll = [...state.news].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-  styleSectionHeadingAbove("musicNewsGrid", CATEGORY_COLORS.musica.main);
-  const musicList = sortedAll.filter(n => n.section === "musica").slice(0, 8);
-  const musicGrid = document.getElementById("musicNewsGrid");
-  if (musicGrid) {
-    musicGrid.innerHTML = musicList.map(item => {
-      const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
-      return `
-        <a href="${getArticleHref(item)}" class="news-card-std">
-          <img src="${item.image}" alt="${item.title}">
-          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
-          <h3 style="margin-top:4px">${item.title}</h3>
-        </a>
       `;
-    }).join("");
-  }
+    }
 
-  styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
-  const instList = sortedAll.filter(n => n.section === "institucional").slice(0, 4);
-  const instGrid = document.getElementById("institutionalNewsGrid");
-  if (instGrid) {
-    instGrid.innerHTML = instList.map(item => {
-      const eTheme = getCategoryTheme(item, item.badge || "ESPORTE");
-      return `
-        <a href="${getArticleHref(item)}" class="news-card-std">
-          <img src="${item.image}" alt="${item.title}">
-          <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${eTheme.main};margin-top:8px">${item.badge || "ESPORTE"}</div>
-          <h3 style="margin-top:4px">${item.title}</h3>
-        </a>
-      `;
-    }).join("");
-  }
+    const sortedAll = [...newsSource].filter(n => n && (n.title || n.image)).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    styleSectionHeadingAbove("musicNewsGrid", CATEGORY_COLORS.musica.main);
+    const musicList = sortedAll.filter(n => n.section === "musica").slice(0, 8);
+    const musicGrid = document.getElementById("musicNewsGrid");
+    if (musicGrid) {
+      musicGrid.innerHTML = musicList.map(item => {
+        const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
+        return `
+          <a href="${getArticleHref(item)}" class="news-card-std">
+            <img src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+            <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
+            <h3 style="margin-top:4px">${item.title || ""}</h3>
+          </a>
+        `;
+      }).join("");
+    }
+
+    styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
+    const instList = sortedAll.filter(n => n.section === "institucional").slice(0, 4);
+    const instGrid = document.getElementById("institutionalNewsGrid");
+    if (instGrid) {
+      instGrid.innerHTML = instList.map(item => {
+        const eTheme = getCategoryTheme(item, item.badge || "ESPORTE");
+        return `
+          <a href="${getArticleHref(item)}" class="news-card-std">
+            <img src="${item.image || state.settings.logoUrl || ""}" alt="${item.title || ""}">
+            <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${eTheme.main};margin-top:8px">${item.badge || "ESPORTE"}</div>
+            <h3 style="margin-top:4px">${item.title || ""}</h3>
+          </a>
+        `;
+      }).join("");
+    }
+  } catch (e) {}
 }
 
 function renderLaunch() {
-  const el = document.getElementById("launchContainer");
-  if (!el) return;
-  const base = state.launch || {};
-  const clip = state.activeLaunchClip;
-  const activeUrl = (clip && clip.youtubeUrl) ? clip.youtubeUrl : (base.youtubeUrl || "");
-  const kicker = clip ? `CLIPE EM DESTAQUE — ${clip.artist || "LANÇAMENTO"}` : (base.kicker || "LANÇAMENTO");
-  const title = clip ? clip.title : base.title;
-  const image = (clip && clip.image) ? clip.image : base.image;
-  const embedSrc = clip && activeUrl ? buildYoutubeEmbedUrl(activeUrl, true) : "";
+  try {
+    const el = document.getElementById("launchContainer");
+    if (!el) return;
+    const base = state.launch && (state.launch.title || state.launch.image || state.launch.youtubeUrl)
+      ? state.launch
+      : (FALLBACK_CONTENT.launch || {});
+    const clip = state.activeLaunchClip;
+    const activeUrl = (clip && clip.youtubeUrl) ? clip.youtubeUrl : (base.youtubeUrl || "");
+    const kicker = clip ? `CLIPE EM DESTAQUE — ${clip.artist || "LANÇAMENTO"}` : (base.kicker || "LANÇAMENTO");
+    const title = (clip ? clip.title : base.title) || "Lançamento Radar FM";
+    const image = ((clip && clip.image) ? clip.image : base.image) || state.settings.logoUrl || "";
+    const embedSrc = clip && activeUrl ? buildYoutubeEmbedUrl(activeUrl, true) : "";
 
-  el.style.transition = "opacity 0.25s ease";
-  el.style.opacity = "0.4";
-
-  setTimeout(() => {
     el.innerHTML = `
       <div class="launch-card ${clip ? "has-active-clip" : ""}">
         ${embedSrc ? `
@@ -1200,10 +1222,7 @@ function renderLaunch() {
         </div>
       </div>
     `;
-    requestAnimationFrame(() => {
-      el.style.opacity = "1";
-    });
-  }, 90);
+  } catch (e) {}
 }
 
 function playTopHitInLaunch(hitIndex) {
@@ -1232,34 +1251,37 @@ function clearLaunchClip() {
 }
 
 function renderTopHits() {
-  const el = document.getElementById("topHitsGrid");
-  if (!el) return;
-  const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0));
-  el.innerHTML = list.map((hit, idx) => `
-    <div class="hit-card">
-      <img src="${hit.image}" alt="${hit.title}">
-      <button
-        type="button"
-        class="hit-play-btn"
-        aria-label="Tocar clipe de ${hit.title} no Lançamento"
-        onclick="playTopHitInLaunch(${idx})"
-        style="position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:999px;border:2px solid #ffffff;background:rgba(5,36,162,0.22);color:#ffffff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.22s ease,transform 0.22s ease"
-        onmouseenter="this.style.background='#0524a2';this.style.transform='scale(1.06)'"
-        onmouseleave="this.style.background='rgba(5,36,162,0.22)';this.style.transform='scale(1)'"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <polygon points="6 4 20 12 6 20 6 4"/>
-        </svg>
-      </button>
-      <div class="hit-overlay">
-        <div class="hit-rank-num">${hit.position}</div>
-        <div class="hit-info">
-          <h4>${hit.title}</h4>
-          <p>${hit.artist}</p>
+  try {
+    const el = document.getElementById("topHitsGrid");
+    if (!el) return;
+    const rawList = Array.isArray(state.topHits) && state.topHits.length ? state.topHits : (FALLBACK_CONTENT.topHits || []);
+    const list = [...rawList].filter(h => h && (h.title || h.image)).sort((a, b) => (a.position || 0) - (b.position || 0));
+    el.innerHTML = list.map((hit, idx) => `
+      <div class="hit-card">
+        <img src="${hit.image || state.settings.logoUrl || ""}" alt="${hit.title || ""}">
+        <button
+          type="button"
+          class="hit-play-btn"
+          aria-label="Tocar clipe de ${hit.title || ""} no Lançamento"
+          onclick="playTopHitInLaunch(${idx})"
+          style="position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:999px;border:2px solid #ffffff;background:rgba(5,36,162,0.22);color:#ffffff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.22s ease,transform 0.22s ease"
+          onmouseenter="this.style.background='#0524a2';this.style.transform='scale(1.06)'"
+          onmouseleave="this.style.background='rgba(5,36,162,0.22)';this.style.transform='scale(1)'"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+        </button>
+        <div class="hit-overlay">
+          <div class="hit-rank-num">${hit.position || idx + 1}</div>
+          <div class="hit-info">
+            <h4>${hit.title || ""}</h4>
+            <p>${hit.artist || ""}</p>
+          </div>
         </div>
       </div>
-    </div>
-  `).join("");
+    `).join("");
+  } catch (e) {}
 }
 
 function timeToMinutes(hhmm) {
@@ -1288,102 +1310,108 @@ function getProgramProgressPercent(startTime, endTime, nowMins) {
 }
 
 function renderSchedule(fromFirestore = false) {
-  const list = [...state.schedule].sort((a, b) => (a.order || 0) - (b.order || 0));
-  if (!list.length) return;
+  try {
+    const rawList = Array.isArray(state.schedule) && state.schedule.length ? state.schedule : (FALLBACK_CONTENT.schedule || []);
+    const list = [...rawList].filter(s => s && s.title).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (!list.length) return;
 
-  const nowBrasilia = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-  const nowMins = nowBrasilia.getHours() * 60 + nowBrasilia.getMinutes();
+    const nowBrasilia = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+    const nowMins = nowBrasilia.getHours() * 60 + nowBrasilia.getMinutes();
 
-  let currentIndex = list.findIndex(item => {
-    const start = timeToMinutes(item.startTime);
-    const end = timeToMinutes(item.endTime);
-    if (end > start) return nowMins >= start && nowMins < end;
-    return nowMins >= start || nowMins < end;
-  });
+    let currentIndex = list.findIndex(item => {
+      const start = timeToMinutes(item.startTime);
+      const end = timeToMinutes(item.endTime);
+      if (end > start) return nowMins >= start && nowMins < end;
+      return nowMins >= start || nowMins < end;
+    });
 
-  if (currentIndex === -1) currentIndex = 0;
+    if (currentIndex === -1) currentIndex = 0;
 
-  const current = list[currentIndex];
-  const next1 = list[(currentIndex + 1) % list.length];
-  const next2 = list[(currentIndex + 2) % list.length];
+    const current = list[currentIndex];
+    const next1 = list[(currentIndex + 1) % list.length];
+    const next2 = list[(currentIndex + 2) % list.length];
 
-  state.currentProgramTitle = current.title || "Programação Radar FM";
-  syncStudioLiveInfo();
+    state.currentProgramTitle = current.title || "Programação Radar FM";
+    syncStudioLiveInfo();
 
-  const progressPct = getProgramProgressPercent(current.startTime, current.endTime, nowMins);
-  const ringEl = document.getElementById("hostProgressRing");
-  if (ringEl) {
-    ringEl.style.setProperty("--host-progress", `${progressPct}%`);
-    ringEl.title = `${current.title}: ${Math.round(progressPct)}% concluído`;
-  }
+    const progressPct = getProgramProgressPercent(current.startTime || "00:00", current.endTime || "23:59", nowMins);
+    const ringEl = document.getElementById("hostProgressRing");
+    if (ringEl) {
+      ringEl.style.setProperty("--host-progress", `${progressPct}%`);
+      ringEl.title = `${current.title}: ${Math.round(progressPct)}% concluído`;
+    }
 
-  const hostImg = document.getElementById("currentHostBigImg");
-  if (hostImg && fromFirestore && current.hostImage && hostImg.src !== current.hostImage) {
-    hostImg.src = current.hostImage;
-  }
+    const hostImg = document.getElementById("currentHostBigImg");
+    if (hostImg && fromFirestore && current.hostImage && hostImg.src !== current.hostImage) {
+      hostImg.src = current.hostImage;
+    }
 
-  const onAirBox = document.getElementById("onAirBox");
-  if (onAirBox) {
-    onAirBox.innerHTML = `
-      <div class="on-air-card">
-        <div class="on-air-time-col">
-          <div class="on-air-badge">NO AR</div>
-          <div class="on-air-hours">${current.startTime.replace(":", "h")} às ${current.endTime.replace(":", "h")}</div>
-        </div>
-        <div class="on-air-desc-col">
-          <h3>${current.title}</h3>
-          <p>${current.description}</p>
-        </div>
-        <div class="on-air-host-col">
-          ${fromFirestore && current.hostImage ? `<img src="${current.hostImage}" alt="${current.host}">` : ""}
-          <span>${current.host}</span>
-        </div>
-      </div>
-    `;
-  }
-
-  const nextList = document.getElementById("nextShowsList");
-  if (nextList) {
-    nextList.innerHTML = [next1, next2].map(item => `
-      <div class="next-show-row">
-        <div class="next-show-left">
-          <span class="next-show-time">${item.startTime.replace(":", "h")}</span>
-          <span class="next-show-name">${item.title}</span>
-        </div>
-        <span class="next-show-host">${item.host}</span>
-      </div>
-    `).join("");
-  }
-
-  const modalList = document.getElementById("fullScheduleModalList");
-  if (modalList) {
-    modalList.innerHTML = list.map(item => `
-      <div class="next-show-row">
-        <div class="next-show-left">
-          <span class="next-show-time">${item.startTime} - ${item.endTime}</span>
-          <div>
-            <div class="next-show-name">${item.title}</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">${item.description}</div>
+    const onAirBox = document.getElementById("onAirBox");
+    if (onAirBox) {
+      onAirBox.innerHTML = `
+        <div class="on-air-card">
+          <div class="on-air-time-col">
+            <div class="on-air-badge">NO AR</div>
+            <div class="on-air-hours">${(current.startTime || "00:00").replace(":", "h")} às ${(current.endTime || "23:59").replace(":", "h")}</div>
+          </div>
+          <div class="on-air-desc-col">
+            <h3>${current.title || ""}</h3>
+            <p>${current.description || ""}</p>
+          </div>
+          <div class="on-air-host-col">
+            ${fromFirestore && current.hostImage ? `<img src="${current.hostImage}" alt="${current.host || ""}">` : ""}
+            <span>${current.host || ""}</span>
           </div>
         </div>
-        <span class="next-show-host">${item.host}</span>
-      </div>
-    `).join("");
-  }
+      `;
+    }
+
+    const nextList = document.getElementById("nextShowsList");
+    if (nextList) {
+      nextList.innerHTML = [next1, next2].filter(Boolean).map(item => `
+        <div class="next-show-row">
+          <div class="next-show-left">
+            <span class="next-show-time">${(item.startTime || "").replace(":", "h")}</span>
+            <span class="next-show-name">${item.title || ""}</span>
+          </div>
+          <span class="next-show-host">${item.host || ""}</span>
+        </div>
+      `).join("");
+    }
+
+    const modalList = document.getElementById("fullScheduleModalList");
+    if (modalList) {
+      modalList.innerHTML = list.map(item => `
+        <div class="next-show-row">
+          <div class="next-show-left">
+            <span class="next-show-time">${item.startTime || ""} - ${item.endTime || ""}</span>
+            <div>
+              <div class="next-show-name">${item.title || ""}</div>
+              <div style="font-size:0.78rem;color:var(--text-muted)">${item.description || ""}</div>
+            </div>
+          </div>
+          <span class="next-show-host">${item.host || ""}</span>
+        </div>
+      `).join("");
+    }
+  } catch (e) {}
 }
 
 function renderFeed() {
-  const el = document.getElementById("feedGrid");
-  if (!el) return;
-  const list = [...state.feed].sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 6);
-  el.innerHTML = list.map(f => `
-    <a href="${f.link || state.settings.instagramUrl}" target="_blank" rel="noopener" class="feed-reel-card">
-      <img src="${f.image}" alt="Feed Radar FM">
-      <div class="feed-reel-grad">
-        <p>${f.caption}</p>
-      </div>
-    </a>
-  `).join("");
+  try {
+    const el = document.getElementById("feedGrid");
+    if (!el) return;
+    const rawList = Array.isArray(state.feed) && state.feed.length ? state.feed : (FALLBACK_CONTENT.feed || []);
+    const list = [...rawList].filter(f => f && (f.image || f.caption)).sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, 6);
+    el.innerHTML = list.map(f => `
+      <a href="${f.link || state.settings.instagramUrl}" target="_blank" rel="noopener" class="feed-reel-card">
+        <img src="${f.image || state.settings.logoUrl || ""}" alt="Feed Radar FM">
+        <div class="feed-reel-grad">
+          <p>${f.caption || ""}</p>
+        </div>
+      </a>
+    `).join("");
+  } catch (e) {}
 }
 
 function applySettingsToDom() {
@@ -1399,7 +1427,7 @@ function applySettingsToDom() {
   }
 
   const watermarkEl = document.getElementById("radarStudioWatermark");
-  if (watermarkEl) {
+  if (watermarkEl && typeof RADAR_STUDIO_CONFIG !== "undefined") {
     watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl || s.logoUrl;
   }
 
@@ -1429,13 +1457,25 @@ function applySettingsToDom() {
 
   const waClean = (s.whatsapp || "32985109726").replace(/\D/g, "");
   const waHref = `https://wa.me/55${waClean}`;
+  const formattedPhone = `(${waClean.slice(0, 2)}) ${waClean.slice(2, 7)}-${waClean.slice(7)}`;
   const waLink = document.getElementById("footerWaLink");
   if (waLink) {
     waLink.href = waHref;
-    waLink.textContent = `(${waClean.slice(0, 2)}) ${waClean.slice(2, 7)}-${waClean.slice(7)}`;
+    const waTextSpan = waLink.querySelector("span:last-child");
+    if (waTextSpan) waTextSpan.textContent = formattedPhone;
   }
-  setText("footerCommPhone", s.phoneCommercial);
-  setText("footerAdminPhone", s.phoneAdmin);
+  const commPhoneEl = document.getElementById("footerCommPhone");
+  if (commPhoneEl) {
+    commPhoneEl.href = waHref;
+    const commSpan = commPhoneEl.querySelector("span:last-child");
+    if (commSpan) commSpan.textContent = formattedPhone;
+  }
+  const adminPhoneEl = document.getElementById("footerAdminPhone");
+  if (adminPhoneEl) {
+    adminPhoneEl.href = waHref;
+    const adminSpan = adminPhoneEl.querySelector("span:last-child");
+    if (adminSpan) adminSpan.textContent = formattedPhone;
+  }
   setText("footerAddr1", s.addressLine1);
   setText("footerAddr2", s.addressLine2);
 
@@ -1503,8 +1543,11 @@ function bindFirestoreRealtime() {
 
   db.collection("site_data").doc("launch").onSnapshot(doc => {
     if (doc.exists) {
-      state.launch = { ...state.launch, ...doc.data() };
-      renderLaunch();
+      const data = doc.data();
+      if (data && (data.title || data.image || data.youtubeUrl)) {
+        state.launch = { ...state.launch, ...data };
+        renderLaunch();
+      }
     }
   });
 
@@ -1533,8 +1576,11 @@ function bindFirestoreRealtime() {
   collections.forEach(([colName, stateKey, renderFn]) => {
     db.collection(colName).onSnapshot(snap => {
       if (!snap.empty) {
-        state[stateKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderFn();
+        const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d && (d.title || d.image || d.name));
+        if (docsData.length) {
+          state[stateKey] = docsData;
+          renderFn();
+        }
       }
     });
   });
@@ -1699,4 +1745,3 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
-```[cite: 14]
