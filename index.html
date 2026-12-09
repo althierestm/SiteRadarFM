@@ -52,7 +52,7 @@
     </div>
   </header>
 
-  <section class="hero-section">
+  <section class="hero-section" id="bannerPrincipal">
     <div class="hero-slides" id="heroSlides"></div>
   </section>
 
@@ -188,7 +188,7 @@
     </div>
   </div>
 
-  <div id="portalHomeSections">
+  <div id="portalHomeSections" style="transition:opacity 0.25s ease">
     <section class="section-block" id="promocoes">
       <div class="container">
         <div class="promos-grid" id="promosGrid"></div>
@@ -232,7 +232,7 @@
           <h2 class="section-title-lg">Lançamento</h2>
           <div class="section-underline"></div>
         </div>
-        <div id="launchContainer"></div>
+        <div id="launchContainer" style="transition:opacity 0.25s ease"></div>
       </div>
     </section>
 
@@ -354,7 +354,7 @@
     </section>
   </div>
 
-  <section class="section-block" id="articleReaderSection" style="display:none" aria-live="polite">
+  <section class="section-block" id="articleReaderSection" style="display:none;opacity:0;transition:opacity 0.25s ease" aria-live="polite">
     <div class="container">
       <div style="margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <button type="button" class="btn-outline-royal" id="closeArticleReaderBtn">&lsaquo; Voltar ao Portal</button>
@@ -362,9 +362,10 @@
       </div>
       <article class="article-reader-card">
         <h1 id="readerTitle" style="font-family:var(--font-display);font-size:clamp(1.5rem,3vw,2.2rem);font-weight:800;color:var(--royal-800);margin-bottom:8px"></h1>
-        <p id="readerSubtitle" style="font-size:1rem;color:var(--text-muted);margin-bottom:10px"></p>
         <span id="readerDate" style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:18px"></span>
-        <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:20px">
+        <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:18px">
+        <p id="readerSubtitle" style="font-size:1.05rem;font-weight:600;color:var(--text-muted);margin-bottom:16px"></p>
+        <div id="readerBodyAnchor" aria-hidden="true"></div>
         <div id="readerBody" style="line-height:1.8;color:var(--text-main);font-size:1rem"></div>
       </article>
     </div>
