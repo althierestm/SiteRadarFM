@@ -272,11 +272,11 @@ function updateAllRdsMarquees() {
   ].forEach(applySmartMarqueeToBox);
 }
 
-function toggleMiniPlayerExpand() {
+function toggleMiniPlayerExpand(forceState = null) {
   const miniEl = document.getElementById("stickyMiniPlayer");
   const btnEl = document.getElementById("miniToggleExpandBtn");
   if (!miniEl) return;
-  state.miniExpanded = !state.miniExpanded;
+  state.miniExpanded = typeof forceState === "boolean" ? forceState : !state.miniExpanded;
   miniEl.classList.toggle("expanded", state.miniExpanded);
   if (btnEl) {
     btnEl.setAttribute("aria-expanded", String(state.miniExpanded));
@@ -1725,7 +1725,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("mainPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("miniPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("miniBarPlayBtn")?.addEventListener("click", toggleRadioStream);
-  document.getElementById("miniToggleExpandBtn")?.addEventListener("click", toggleMiniPlayerExpand);
+  document.getElementById("miniToggleExpandBtn")?.addEventListener("click", () => toggleMiniPlayerExpand());
+  document.getElementById("miniCollapseBtn")?.addEventListener("click", () => toggleMiniPlayerExpand(false));
   document.getElementById("modalPlayBtn")?.addEventListener("click", toggleRadioStream);
   document.getElementById("openStudioPlayerBtn")?.addEventListener("click", openStudioLiveTab);
   document.getElementById("openFullScheduleBtn")?.addEventListener("click", () => openModal("scheduleModal"));
