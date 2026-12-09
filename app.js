@@ -884,13 +884,13 @@ function renderLaunch() {
             <div class="launch-title">${title}</div>
           </div>
           <div class="launch-btns">
-            <button type="button" class="btn-royal-pill" onclick="openYoutubeClip('${(activeUrl || "").replace(/'/g, "\\'")}')">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-              <span>VER CLIPE</span>
-            </button>
             ${clip ? `
               <button type="button" class="btn-outline-white" onclick="clearLaunchClip()">LANÇAMENTO DA SEMANA</button>
             ` : `
+              <button type="button" class="btn-royal-pill" onclick="openYoutubeClip('${(activeUrl || "").replace(/'/g, "\\'")}')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>VER CLIPE</span>
+              </button>
               <a href="${base.channelUrl || "https://youtube.com/@radartvmg"}" target="_blank" rel="noopener" class="btn-outline-white">SEGUIR CANAL</a>
             `}
           </div>
@@ -1286,6 +1286,20 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   });
+
+  const headerLogoLink = document.querySelector("#siteHeader a:has(#headerLogo), #siteHeader .brand-logo, #siteHeader .logo");
+  if (headerLogoLink) {
+    headerLogoLink.setAttribute("href", "#home");
+    headerLogoLink.addEventListener("click", event => {
+      event.preventDefault();
+      closeModal("mobileNavModal");
+      closeModal("searchModal");
+      if (state.activeArticleId) {
+        closeArticleInline(true);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
 
   document.getElementById("closeArticleReaderBtn")?.addEventListener("click", () => {
     closeArticleInline(true);
