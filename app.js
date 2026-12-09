@@ -9,6 +9,7 @@ const state = {
   news: [...DEFAULT_CONTENT.news],
   rssNews: [],
   launch: { ...DEFAULT_CONTENT.launch },
+  activeLaunchClip: null,
   topHits: [...DEFAULT_CONTENT.topHits],
   schedule: [...DEFAULT_CONTENT.schedule],
   feed: [...DEFAULT_CONTENT.feed],
@@ -87,15 +88,34 @@ function closeVideoModal() {
   closeModal("videoModal");
 }
 
+function extractYoutubeId(url) {
+  const match = (url || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+  return match && match[1] ? match[1] : null;
+}
+
+function buildYoutubeEmbedUrl(url, autoplay = true) {
+  const vidId = extractYoutubeId(url);
+  if (!vidId) return url || "";
+  return `https://www.youtube.com/embed/${vidId}?autoplay=${autoplay ? 1 : 0}&rel=0`;
+}
+
 function openYoutubeClip(url) {
-  let embedUrl = url;
-  const match = (url || "").match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (match && match[1]) {
-    embedUrl = `https://www.youtube.com/embed/${match[1]}?autoplay=1`;
-  }
+  const embedUrl = buildYoutubeEmbedUrl(url, true);
   const iframe = document.getElementById("youtubeIframe");
   if (iframe) iframe.src = embedUrl;
   openModal("videoModal");
+}
+
+function getHeaderOffset() {
+  const header = document.getElementById("siteHeader");
+  return (header ? header.offsetHeight : 84) + 14;
+}
+
+function scrollToSectionWithOffset(selector) {
+  const target = document.querySelector(selector);
+  if (!target) return;
+  const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
+  window.scrollTo({ top, behavior: "smooth" });
 }
 
 function applySmartMarqueeToBox(boxId) {
@@ -567,7 +587,7 @@ async function fetchRssNews() {
       if (xmlText && (xmlText.includes("<rss") || xmlText.includes("<feed") || xmlText.includes("<item"))) {
         state.rssNews = parseRssItems(xmlText);
         renderNewsSections();
-        if (state.activeArticleId) renderArticleReader(state.activeArticleId);
+        if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
         return;
       }
     } catch (e) {}
@@ -635,7 +655,21 @@ function renderArticleBodyWithPhotos(item) {
   return html || `<p>${item.title}</p>`;
 }
 
-function renderArticleReader(articleId) {
+function scrollToArticleBodyStart(readerSec) {
+  if (!readerSec) return;
+  const anchorEl =
+    readerSec.querySelector("#readerSubtitle") ||
+    readerSec.querySelector("#readerBody") ||
+    readerSec.querySelector("#readerTitle") ||
+    readerSec;
+
+  requestAnimationFrame(() => {
+    const top = Math.max(0, anchorEl.getBoundingClientRect().top + window.scrollY - getHeaderOffset());
+    window.scrollTo({ top, behavior: "smooth" });
+  });
+}
+
+function renderArticleReader(articleId, shouldScroll = true) {
   const homeSec = document.getElementById("portalHomeSections");
   const readerSec = document.getElementById("articleReaderSection");
   if (!homeSec || !readerSec) return;
@@ -645,7 +679,9 @@ function renderArticleReader(articleId) {
 
   if (!item) {
     homeSec.style.display = "";
+    homeSec.style.opacity = "1";
     readerSec.style.display = "none";
+    readerSec.style.opacity = "0";
     return;
   }
 
@@ -677,9 +713,21 @@ function renderArticleReader(articleId) {
   const bodyEl = document.getElementById("readerBody");
   if (bodyEl) bodyEl.innerHTML = renderArticleBodyWithPhotos(item);
 
-  homeSec.style.display = "none";
-  readerSec.style.display = "";
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  readerSec.style.transition = "opacity 0.28s ease";
+  homeSec.style.transition = "opacity 0.2s ease";
+  homeSec.style.opacity = "0";
+
+  setTimeout(() => {
+    homeSec.style.display = "none";
+    readerSec.style.opacity = "0";
+    readerSec.style.display = "";
+    requestAnimationFrame(() => {
+      readerSec.style.opacity = "1";
+    });
+    if (shouldScroll) {
+      scrollToArticleBodyStart(readerSec);
+    }
+  }, 110);
 }
 
 function openArticleInline(articleId, updateUrl = true) {
@@ -692,10 +740,10 @@ function openArticleInline(articleId, updateUrl = true) {
       window.history.pushState({ noticiaId: articleId }, "", url.toString());
     } catch (e) {}
   }
-  renderArticleReader(articleId);
+  renderArticleReader(articleId, true);
 }
 
-function closeArticleInline(updateUrl = true) {
+function closeArticleInline(updateUrl = true, anchorSelector = null) {
   state.activeArticleId = null;
   if (updateUrl) {
     try {
@@ -707,8 +755,23 @@ function closeArticleInline(updateUrl = true) {
   }
   const homeSec = document.getElementById("portalHomeSections");
   const readerSec = document.getElementById("articleReaderSection");
-  if (homeSec) homeSec.style.display = "";
-  if (readerSec) readerSec.style.display = "none";
+  if (readerSec) {
+    readerSec.style.transition = "opacity 0.2s ease";
+    readerSec.style.opacity = "0";
+  }
+  setTimeout(() => {
+    if (readerSec) readerSec.style.display = "none";
+    if (homeSec) {
+      homeSec.style.display = "";
+      homeSec.style.transition = "opacity 0.28s ease";
+      requestAnimationFrame(() => {
+        homeSec.style.opacity = "1";
+        if (anchorSelector) {
+          scrollToSectionWithOffset(anchorSelector);
+        }
+      });
+    }
+  }, 110);
 }
 
 function extractArticleIdFromHref(href) {
@@ -787,35 +850,104 @@ function renderNewsSections() {
 function renderLaunch() {
   const el = document.getElementById("launchContainer");
   if (!el) return;
-  const l = state.launch;
-  el.innerHTML = `
-    <div class="launch-card">
-      <img src="${l.image}" alt="${l.title}">
-      <div class="launch-grad"></div>
-      <div class="launch-footer">
-        <div>
-          <div class="launch-kicker">${l.kicker || "LANÇAMENTO"}</div>
-          <div class="launch-title">${l.title}</div>
-        </div>
-        <div class="launch-btns">
-          <button class="btn-royal-pill" onclick="openYoutubeClip('${l.youtubeUrl}')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span>VER CLIPE</span>
-          </button>
-          <a href="${l.channelUrl || "https://youtube.com/@radartvmg"}" target="_blank" rel="noopener" class="btn-outline-white">SEGUIR CANAL</a>
+  const base = state.launch || {};
+  const clip = state.activeLaunchClip;
+  const activeUrl = (clip && clip.youtubeUrl) ? clip.youtubeUrl : (base.youtubeUrl || "");
+  const kicker = clip ? `CLIPE EM DESTAQUE — ${clip.artist || "LANÇAMENTO"}` : (base.kicker || "LANÇAMENTO");
+  const title = clip ? clip.title : base.title;
+  const image = (clip && clip.image) ? clip.image : base.image;
+  const embedSrc = clip && activeUrl ? buildYoutubeEmbedUrl(activeUrl, true) : "";
+
+  el.style.transition = "opacity 0.25s ease";
+  el.style.opacity = "0.4";
+
+  setTimeout(() => {
+    el.innerHTML = `
+      <div class="launch-card ${clip ? "has-active-clip" : ""}">
+        ${embedSrc ? `
+          <div class="launch-player-wrap" style="position:relative;width:100%;aspect-ratio:16/9;background:#050a1c;overflow:hidden;border-radius:16px">
+            <iframe
+              src="${embedSrc}"
+              title="${title}"
+              style="width:100%;height:100%;border:0;display:block"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        ` : `
+          <img src="${image}" alt="${title}">
+          <div class="launch-grad"></div>
+        `}
+        <div class="launch-footer">
+          <div>
+            <div class="launch-kicker">${kicker}</div>
+            <div class="launch-title">${title}</div>
+          </div>
+          <div class="launch-btns">
+            <button type="button" class="btn-royal-pill" onclick="openYoutubeClip('${(activeUrl || "").replace(/'/g, "\\'")}')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>VER CLIPE</span>
+            </button>
+            ${clip ? `
+              <button type="button" class="btn-outline-white" onclick="clearLaunchClip()">LANÇAMENTO DA SEMANA</button>
+            ` : `
+              <a href="${base.channelUrl || "https://youtube.com/@radartvmg"}" target="_blank" rel="noopener" class="btn-outline-white">SEGUIR CANAL</a>
+            `}
+          </div>
         </div>
       </div>
-    </div>
-  `;
+    `;
+    requestAnimationFrame(() => {
+      el.style.opacity = "1";
+    });
+  }, 90);
+}
+
+function playTopHitInLaunch(hitIndex) {
+  const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0));
+  const hit = list[hitIndex];
+  if (!hit) return;
+
+  if (!hit.youtubeUrl) {
+    showToast(`Nenhum clipe cadastrado para "${hit.title}" no painel.`);
+    return;
+  }
+
+  state.activeLaunchClip = {
+    title: hit.title,
+    artist: hit.artist,
+    image: hit.image,
+    youtubeUrl: hit.youtubeUrl
+  };
+  renderLaunch();
+  scrollToSectionWithOffset("#launchContainer");
+}
+
+function clearLaunchClip() {
+  state.activeLaunchClip = null;
+  renderLaunch();
 }
 
 function renderTopHits() {
   const el = document.getElementById("topHitsGrid");
   if (!el) return;
   const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0));
-  el.innerHTML = list.map(hit => `
+  el.innerHTML = list.map((hit, idx) => `
     <div class="hit-card">
       <img src="${hit.image}" alt="${hit.title}">
+      <button
+        type="button"
+        class="hit-play-btn"
+        aria-label="Tocar clipe de ${hit.title} no Lançamento"
+        onclick="playTopHitInLaunch(${idx})"
+        style="position:absolute;top:12px;right:12px;z-index:3;width:42px;height:42px;border-radius:999px;border:2px solid #ffffff;background:rgba(5,36,162,0.22);color:#ffffff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.22s ease,transform 0.22s ease"
+        onmouseenter="this.style.background='#0524a2';this.style.transform='scale(1.06)'"
+        onmouseleave="this.style.background='rgba(5,36,162,0.22)';this.style.transform='scale(1)'"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="6 4 20 12 6 20 6 4"/>
+        </svg>
+      </button>
       <div class="hit-overlay">
         <div class="hit-rank-num">${hit.position}</div>
         <div class="hit-info">
@@ -1078,7 +1210,7 @@ function bindFirestoreRealtime() {
     ["artists", "artists", () => renderArtists()],
     ["news", "news", () => {
       renderNewsSections();
-      if (state.activeArticleId) renderArticleReader(state.activeArticleId);
+      if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
     }],
     ["topHits", "topHits", () => renderTopHits()],
     ["schedule", "schedule", () => renderSchedule(true)],
@@ -1114,13 +1246,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const initialArticleId = extractArticleIdFromHref(window.location.href);
   if (initialArticleId) {
-    renderArticleReader(initialArticleId);
+    renderArticleReader(initialArticleId, true);
   }
 
   window.addEventListener("popstate", () => {
     const artId = extractArticleIdFromHref(window.location.href);
     if (artId) {
-      renderArticleReader(artId);
+      renderArticleReader(artId, true);
     } else {
       closeArticleInline(false);
     }
@@ -1129,11 +1261,29 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link) return;
-    const artId = extractArticleIdFromHref(link.getAttribute("href"));
+    const rawHref = link.getAttribute("href") || "";
+
+    const artId = extractArticleIdFromHref(rawHref);
     if (artId) {
       event.preventDefault();
       closeModal("searchModal");
       openArticleInline(artId, true);
+      return;
+    }
+
+    const anchorMatch = rawHref.match(/^(?:#|index\.html#)(noticias|musica)$/i);
+    if (anchorMatch) {
+      const targetSelector = `#${anchorMatch[1].toLowerCase()}`;
+      if (document.querySelector(targetSelector)) {
+        event.preventDefault();
+        closeModal("mobileNavModal");
+        closeModal("searchModal");
+        if (state.activeArticleId) {
+          closeArticleInline(true, targetSelector);
+        } else {
+          scrollToSectionWithOffset(targetSelector);
+        }
+      }
     }
   });
 
