@@ -481,7 +481,7 @@ async function reverseGeocodeListener(lat, lon) {
       const stateEl = document.getElementById("barState");
       const cityEl = document.getElementById("barCityFreq");
       if (stateEl && state.userLocation.uf) stateEl.textContent = state.userLocation.uf;
-      if (cityEl && state.userLocation.city) cityEl.textContent = `87.9 FM - ${state.userLocation.city.toUpperCase()}`;
+      if (cityEl && state.userLocation.city) cityEl.textContent = state.userLocation.city.toUpperCase();
     }
   } catch (e) {}
 }
@@ -1407,12 +1407,15 @@ function applySettingsToDom() {
     const el = document.getElementById(id);
     if (el && val !== undefined) el.textContent = val;
   };
+  const fallbackCity = String(s.cityLabel || "MURIAÉ")
+    .replace(/^.*?-\s*/i, "")
+    .trim() || "MURIAÉ";
   const activeUf = state.userLocation?.uf || s.stateUf || "MG";
-  const activeCityFreq = state.userLocation?.city
-    ? `87.9 FM - ${state.userLocation.city.toUpperCase()}`
-    : (s.cityLabel || "87.9 FM - MURIAÉ");
+  const activeCity = state.userLocation?.city
+    ? state.userLocation.city.toUpperCase()
+    : fallbackCity.toUpperCase();
   setText("barState", activeUf);
-  setText("barCityFreq", activeCityFreq);
+  setText("barCityFreq", activeCity);
   setText("maniacosHeading", s.promoClubTitle || "Radar Maníacos");
   setText("maniacosSub", s.promoClubSubtitle || "");
   setText("feedHandleLink", s.instagramHandle || "@radartvmg");
@@ -1696,3 +1699,4 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+```[cite: 14]
