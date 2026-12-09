@@ -16,6 +16,7 @@ const adminState = {
   listeners: [],
   trackVotes: [],
   dailyVisits: {},
+  presenceSessions: [],
   onlineCount: 0,
   uploadTargetInputId: null
 };
@@ -26,6 +27,17 @@ function getBrasiliaDateKey(dateObj = new Date()) {
   const m = String(brDate.getMonth() + 1).padStart(2, "0");
   const d = String(brDate.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function formatFixedBrasiliaDate(timestampMs) {
+  const ms = Number(timestampMs);
+  if (!ms || Number.isNaN(ms)) return "";
+  return new Date(ms).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo"
+  });
 }
 
 function getLast7DaysKeys() {
@@ -48,6 +60,14 @@ function normalizeTagKey(val) {
 
 function formatTagLabel(val) {
   return String(val || "").replace(/\s+/g, " ").trim().toUpperCase();
+}
+
+function formatSecondsDuration(sec) {
+  const total = Math.max(0, Math.round(Number(sec || 0)));
+  const mins = Math.floor(total / 60);
+  const rem = total % 60;
+  if (!mins) return `${rem}s`;
+  return `${mins}m ${String(rem).padStart(2, "0")}s`;
 }
 
 function notify(msg) {
@@ -110,18 +130,25 @@ function imageInputBlock(id, label, value = "") {
 function buildArticlePhotoRowsHtml(photos = []) {
   const list = Array.isArray(photos) ? photos : [];
   if (!list.length) {
-    return `<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">Nenhuma foto extra no meio da matéria. Clique em "Adicionar Foto no Corpo" para inserir fotos entre os parágrafos.</p>`;
+    return `<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">Nenhuma foto extra no meio da matéria. Clique em "Adicionar Foto no Corpo" para inserir e arrastar onde preferir.</p>`;
   }
   return list.map((p, idx) => {
     const inputId = `f_mid_img_${idx}`;
     const capId = `f_mid_cap_${idx}`;
     const posId = `f_mid_pos_${idx}`;
     return `
-      <div class="mid-photo-card" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div class="mid-photo-card" draggable="true" data-photo-idx="${idx}" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;cursor:grab">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <span style="font-size:0.75rem;font-weight:700;color:var(--muted)">☰ Foto #${idx + 1} (arraste para reordenar)</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-secondary" data-move-photo="${idx},-1" style="padding:4px 8px;font-size:0.74rem">↑</button>
+            <button type="button" class="btn-secondary" data-move-photo="${idx},1" style="padding:4px 8px;font-size:0.74rem">↓</button>
+            <button type="button" class="btn-danger" data-remove-photo="${idx}">Remover</button>
+          </div>
+        </div>
         <div class="upload-row" style="margin-bottom:8px">
           <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${p.url || ""}" placeholder="URL da foto no meio da matéria (https://...)">
           <button type="button" class="btn-secondary" onclick="triggerImageUpload('${inputId}')">Enviar Foto</button>
-          <button type="button" class="btn-danger" data-remove-photo="${idx}">Remover</button>
         </div>
         <div class="form-grid-2">
           <div class="field-group" style="margin-bottom:0">
@@ -145,7 +172,7 @@ function collectArticlePhotoRows(form) {
     const caption = (card.querySelector(".mid-photo-cap")?.value || "").trim();
     const afterParagraph = Math.max(1, Number(card.querySelector(".mid-photo-pos")?.value || (i + 1) * 2));
     return { url, caption, afterParagraph };
-  }).filter(item => item.url);
+  }).filter(item => item.url || item.caption);
 }
 
 function getKnownNewsTags() {
@@ -285,6 +312,33 @@ function renderVisitsChartHtml() {
   `;
 }
 
+function getAudienceMetricsSummary() {
+  const sessions = adminState.presenceSessions || [];
+  let totalSec = 0;
+  let timedCount = 0;
+  const osMap = new Map();
+  const countryMap = new Map();
+
+  sessions.forEach(s => {
+    const sec = Number(s.activeSeconds || 0);
+    if (sec > 0) {
+      totalSec += sec;
+      timedCount += 1;
+    }
+    const osLabel = `${s.os || "Outro"} (${s.deviceType || "web"})`;
+    osMap.set(osLabel, (osMap.get(osLabel) || 0) + 1);
+
+    const countryLabel = s.country || "Brasil";
+    countryMap.set(countryLabel, (countryMap.get(countryLabel) || 0) + 1);
+  });
+
+  const avgSeconds = timedCount > 0 ? Math.round(totalSec / timedCount) : 0;
+  const topOs = Array.from(osMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const topCountries = Array.from(countryMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+  return { avgSeconds, topOs, topCountries };
+}
+
 function openCollectionModal(col, item = null) {
   const form = document.getElementById("editorModalForm");
   const titleEl = document.getElementById("editorModalTitle");
@@ -351,6 +405,10 @@ function openCollectionModal(col, item = null) {
       : [formatTagLabel(item?.badge || "NOTÍCIAS")].filter(Boolean);
     let selectedTags = [...initialTags];
     let midPhotos = Array.isArray(item?.midPhotos) ? item.midPhotos.map(p => ({ ...p })) : [];
+    const fixedPublishedAt = item?.publishedAt || item?.createdAt || Date.now();
+    const fixedDateDefault = item?.dateLabel && item.dateLabel.trim().toLowerCase() !== "hoje"
+      ? item.dateLabel
+      : formatFixedBrasiliaDate(fixedPublishedAt);
 
     form.innerHTML = `
       <div class="form-grid-2">
@@ -368,7 +426,7 @@ function openCollectionModal(col, item = null) {
             <input class="field-input" id="f_badge" placeholder="Ex.: EVENTOS, POLÍTICA, ESPORTES..." autocomplete="off">
             <button type="button" class="btn-secondary" id="f_addTagBtn">+ Selo</button>
           </div>
-          <div id="f_tagSuggestions" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
+          <div id="f_tagSuggestions" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
         </div>
       </div>
 
@@ -380,7 +438,17 @@ function openCollectionModal(col, item = null) {
       <div class="field-group"><label>Manchete (Título)</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
       <div class="field-group"><label>Subtítulo</label><input class="field-input" id="f_sub" value="${item?.subtitle || ""}"></div>
       ${imageInputBlock("f_img", "Foto de Capa", item?.image || "")}
-      <div class="field-group"><label>Texto Completo da Matéria</label><textarea class="field-input" id="f_content" rows="7" required>${item?.content || ""}</textarea></div>
+
+      <div class="field-group">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+          <label style="margin:0">Texto Completo da Matéria</label>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-secondary" id="f_fmtBoldBtn" style="padding:4px 10px;font-size:0.74rem;font-weight:700">Negrito</button>
+            <button type="button" class="btn-secondary" id="f_fmtParaBtn" style="padding:4px 10px;font-size:0.74rem">Novo Parágrafo</button>
+          </div>
+        </div>
+        <textarea class="field-input" id="f_content" rows="7" required>${item?.content || ""}</textarea>
+      </div>
 
       <div class="field-group">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
@@ -390,20 +458,41 @@ function openCollectionModal(col, item = null) {
         <div id="f_midPhotosList"></div>
       </div>
 
+      <div class="field-group">
+        <label>HTML / Incorporar (opcional — vídeo, post, player)</label>
+        <textarea class="field-input" id="f_embed" rows="2" placeholder="Cole aqui código <iframe> ou HTML de incorporação...">${item?.embedHtml || ""}</textarea>
+      </div>
+
       <div class="form-grid-2">
-        <div class="field-group"><label>Rótulo de Data</label><input class="field-input" id="f_date" value="${item?.dateLabel || "Hoje"}"></div>
-        <div class="field-group" style="display:flex;align-items:center;gap:8px;padding-top:24px">
-          <input type="checkbox" id="f_feat" ${item?.featured ? "checked" : ""}>
-          <label for="f_feat" style="margin:0">Manchete Principal Grande (Últimas Notícias)</label>
+        <div class="field-group">
+          <label>Autor da Matéria (vazio = Redação Radar)</label>
+          <input class="field-input" id="f_author" value="${item?.author || ""}" placeholder="Redação Radar">
         </div>
+        <div class="field-group">
+          <label>Data Fixada de Publicação</label>
+          <input class="field-input" id="f_date" value="${fixedDateDefault}">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>SEO / Meta Descrição para o Google (opcional)</label>
+        <input class="field-input" id="f_seo" value="${item?.seoDescription || ""}" maxlength="160" placeholder="Resumo direto para mecanismos de busca (até 160 caracteres)">
+      </div>
+
+      <div class="field-group" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="f_feat" ${item?.featured ? "checked" : ""}>
+        <label for="f_feat" style="margin:0">Manchete Principal Grande (Últimas Notícias)</label>
       </div>
       <button type="submit" class="btn-primary">Publicar Matéria</button>
     `;
 
+    const titleInput = document.getElementById("f_title");
     const badgeInput = document.getElementById("f_badge");
     const suggestionsBox = document.getElementById("f_tagSuggestions");
     const selectedTagsBox = document.getElementById("f_selectedTagsBox");
+    const contentArea = document.getElementById("f_content");
     const midPhotosList = document.getElementById("f_midPhotosList");
+    let tagUiActive = false;
 
     function renderSelectedTags() {
       if (!selectedTags.length) {
@@ -420,16 +509,27 @@ function openCollectionModal(col, item = null) {
 
     function renderTagSuggestions() {
       const qKey = normalizeTagKey(badgeInput.value);
+      const titleKey = normalizeTagKey(titleInput.value);
       const allKnown = getKnownNewsTags();
+
+      if (!tagUiActive && !qKey && !titleKey) {
+        suggestionsBox.style.display = "none";
+        suggestionsBox.innerHTML = "";
+        return;
+      }
+
       const matches = allKnown.filter(tag => {
         const tKey = normalizeTagKey(tag);
         if (selectedTags.some(s => normalizeTagKey(s) === tKey)) return false;
-        if (!qKey) return true;
-        return tKey.includes(qKey);
+        if (qKey) return tKey.includes(qKey);
+        if (titleKey) {
+          const words = titleKey.split(/\s+/).filter(w => w.length >= 4);
+          return words.some(w => tKey.includes(w) || w.includes(tKey.toLowerCase()));
+        }
+        return true;
       }).slice(0, 8);
 
       const exactMatch = allKnown.find(tag => normalizeTagKey(tag) === qKey);
-
       let html = matches.map(tag => `
         <button type="button" class="btn-secondary" data-pick-tag="${tag.replace(/"/g, "&quot;")}" style="padding:4px 10px;font-size:0.74rem">${tag}</button>
       `).join("");
@@ -444,6 +544,7 @@ function openCollectionModal(col, item = null) {
       }
 
       suggestionsBox.innerHTML = html;
+      suggestionsBox.style.display = html ? "flex" : "none";
     }
 
     function addTagValue(rawVal) {
@@ -462,12 +563,45 @@ function openCollectionModal(col, item = null) {
       renderTagSuggestions();
     }
 
+    function bindPhotoDragAndDrop() {
+      let draggedIdx = null;
+      midPhotosList.querySelectorAll(".mid-photo-card").forEach(card => {
+        card.addEventListener("dragstart", () => {
+          draggedIdx = Number(card.dataset.photoIdx);
+        });
+        card.addEventListener("dragover", e => {
+          e.preventDefault();
+        });
+        card.addEventListener("drop", e => {
+          e.preventDefault();
+          const targetIdx = Number(card.dataset.photoIdx);
+          if (draggedIdx === null || draggedIdx === targetIdx) return;
+          midPhotos = collectArticlePhotoRows(form);
+          const [moved] = midPhotos.splice(draggedIdx, 1);
+          midPhotos.splice(targetIdx, 0, moved);
+          draggedIdx = null;
+          renderMidPhotos();
+        });
+      });
+    }
+
     function renderMidPhotos() {
       midPhotosList.innerHTML = buildArticlePhotoRowsHtml(midPhotos);
+      bindPhotoDragAndDrop();
     }
 
     document.getElementById("f_addTagBtn").addEventListener("click", () => addTagValue(badgeInput.value));
-    badgeInput.addEventListener("input", renderTagSuggestions);
+    badgeInput.addEventListener("focus", () => {
+      tagUiActive = true;
+      renderTagSuggestions();
+    });
+    badgeInput.addEventListener("input", () => {
+      tagUiActive = true;
+      renderTagSuggestions();
+    });
+    titleInput.addEventListener("input", () => {
+      renderTagSuggestions();
+    });
     badgeInput.addEventListener("keydown", e => {
       if (e.key === "Enter" || e.key === ",") {
         e.preventDefault();
@@ -489,6 +623,21 @@ function openCollectionModal(col, item = null) {
       }
     });
 
+    document.getElementById("f_fmtBoldBtn").addEventListener("click", () => {
+      const start = contentArea.selectionStart || 0;
+      const end = contentArea.selectionEnd || 0;
+      const selected = contentArea.value.slice(start, end) || "texto em negrito";
+      const wrapped = `<strong>${selected}</strong>`;
+      contentArea.value = contentArea.value.slice(0, start) + wrapped + contentArea.value.slice(end);
+      contentArea.focus();
+    });
+
+    document.getElementById("f_fmtParaBtn").addEventListener("click", () => {
+      const pos = contentArea.selectionEnd || contentArea.value.length;
+      contentArea.value = contentArea.value.slice(0, pos) + "\n\n" + contentArea.value.slice(pos);
+      contentArea.focus();
+    });
+
     document.getElementById("f_addPhotoBtn").addEventListener("click", () => {
       midPhotos = collectArticlePhotoRows(form);
       midPhotos.push({ url: "", caption: "", afterParagraph: (midPhotos.length + 1) * 2 });
@@ -496,16 +645,30 @@ function openCollectionModal(col, item = null) {
     });
 
     midPhotosList.addEventListener("click", e => {
-      const btn = e.target.closest("[data-remove-photo]");
-      if (btn) {
+      const moveBtn = e.target.closest("[data-move-photo]");
+      if (moveBtn) {
+        const [idxStr, dirStr] = moveBtn.dataset.movePhoto.split(",");
+        const idx = Number(idxStr);
+        const dir = Number(dirStr);
         midPhotos = collectArticlePhotoRows(form);
-        midPhotos.splice(Number(btn.dataset.removePhoto), 1);
+        const nextIdx = idx + dir;
+        if (nextIdx >= 0 && nextIdx < midPhotos.length) {
+          const [moved] = midPhotos.splice(idx, 1);
+          midPhotos.splice(nextIdx, 0, moved);
+          renderMidPhotos();
+        }
+        return;
+      }
+
+      const remBtn = e.target.closest("[data-remove-photo]");
+      if (remBtn) {
+        midPhotos = collectArticlePhotoRows(form);
+        midPhotos.splice(Number(remBtn.dataset.removePhoto), 1);
         renderMidPhotos();
       }
     });
 
     renderSelectedTags();
-    renderTagSuggestions();
     renderMidPhotos();
 
     form.onsubmit = async e => {
@@ -514,20 +677,29 @@ function openCollectionModal(col, item = null) {
         addTagValue(badgeInput.value);
       }
       const finalTags = selectedTags.length ? [...selectedTags] : ["NOTÍCIAS"];
-      const finalPhotos = collectArticlePhotoRows(form);
+      const finalPhotos = collectArticlePhotoRows(form).filter(p => p.url);
+      const authorVal = (document.getElementById("f_author").value || "").trim() || "Redação Radar";
+      const rawDateVal = (document.getElementById("f_date").value || "").trim();
+      const dateLabelVal = rawDateVal && rawDateVal.toLowerCase() !== "hoje"
+        ? rawDateVal
+        : formatFixedBrasiliaDate(fixedPublishedAt);
 
       const payload = {
         section: document.getElementById("f_sec").value,
         badge: finalTags[0],
         tags: finalTags,
+        author: authorVal,
         title: document.getElementById("f_title").value,
         subtitle: document.getElementById("f_sub").value,
+        seoDescription: document.getElementById("f_seo").value.trim(),
         image: document.getElementById("f_img").value,
         content: document.getElementById("f_content").value,
+        embedHtml: document.getElementById("f_embed").value.trim(),
         midPhotos: finalPhotos,
-        dateLabel: document.getElementById("f_date").value,
+        dateLabel: dateLabelVal,
+        publishedAt: fixedPublishedAt,
         featured: document.getElementById("f_feat").checked,
-        createdAt: item?.createdAt || Date.now()
+        createdAt: item?.createdAt || fixedPublishedAt
       };
 
       await saveNewsTagsToDb(finalTags);
@@ -688,21 +860,44 @@ function renderActiveTab() {
     const total7Days = getLast7DaysKeys().reduce((acc, k) => acc + Number(adminState.dailyVisits[k] || 0), 0);
     const aggregatedVotes = getAggregatedTrackVotes();
     const totalVotes = aggregatedVotes.reduce((acc, v) => acc + v.likes + v.dislikes, 0);
+    const metrics = getAudienceMetricsSummary();
 
     container.innerHTML = `
       <div class="kpi-grid">
         <div class="kpi-card"><span>Online no Momento</span><strong>${adminState.onlineCount}</strong></div>
         <div class="kpi-card"><span>Acessos Hoje</span><strong>${todayVisits}</strong></div>
         <div class="kpi-card"><span>Acessos (7 Dias)</span><strong>${total7Days}</strong></div>
-        <div class="kpi-card"><span>Total de Votos</span><strong>${totalVotes}</strong></div>
+        <div class="kpi-card"><span>Tempo Médio na Página</span><strong>${formatSecondsDuration(metrics.avgSeconds)}</strong></div>
       </div>
 
       <div class="panel-card">
         <div class="panel-header">
           <h2>Gráfico de Acessos Diários (Últimos 7 Dias)</h2>
-          <span class="badge-pill">Tempo Real</span>
+          <span class="badge-pill">Total de Votos: ${totalVotes}</span>
         </div>
         ${renderVisitsChartHtml()}
+      </div>
+
+      <div class="form-grid-2">
+        <div class="panel-card">
+          <div class="panel-header"><h2>Aparelhos e Sistemas</h2></div>
+          ${metrics.topOs.length ? metrics.topOs.map(([label, qty]) => `
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem">
+              <span>${label}</span>
+              <strong>${qty}</strong>
+            </div>
+          `).join("") : `<p style="font-size:0.84rem;color:var(--muted)">Aguardando dados de sessões.</p>`}
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header"><h2>Países que Entraram</h2></div>
+          ${metrics.topCountries.length ? metrics.topCountries.map(([country, qty]) => `
+            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem">
+              <span>${country}</span>
+              <strong>${qty}</strong>
+            </div>
+          `).join("") : `<p style="font-size:0.84rem;color:var(--muted)">Aguardando dados de sessões.</p>`}
+        </div>
       </div>
 
       <div class="panel-card">
@@ -816,17 +1011,21 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('news')">Publicar Matéria</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Data</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Autor</th><th>Data</th><th>Ações</th></tr></thead>
           <tbody>
             ${adminState.news.map(n => {
               const tags = Array.isArray(n.tags) && n.tags.length ? n.tags : [n.badge || "NOTÍCIAS"];
+              const fixedDate = (n.dateLabel && n.dateLabel.trim().toLowerCase() !== "hoje")
+                ? n.dateLabel
+                : formatFixedBrasiliaDate(n.publishedAt || n.createdAt || Date.now());
               return `
                 <tr>
                   <td><img class="thumb-mini" src="${n.image}" alt=""></td>
                   <td><span class="badge-pill">${n.section || "ultimas"}</span></td>
                   <td>${tags.map(t => `<span class="badge-pill" style="margin:2px">${t}</span>`).join("")}</td>
                   <td><strong>${n.title}</strong></td>
-                  <td>${n.dateLabel || "Hoje"}</td>
+                  <td>${n.author || "Redação Radar"}</td>
+                  <td>${fixedDate}</td>
                   <td style="display:flex;gap:6px">
                     <button class="btn-secondary" onclick='openCollectionModal("news", ${JSON.stringify(n).replace(/'/g, "&#39;")})'>Editar</button>
                     <button class="btn-danger" onclick="deleteDoc('news','${n.id}')">Excluir</button>
@@ -1109,10 +1308,14 @@ function initAdminListeners() {
   db.collection("site_presence").onSnapshot(snap => {
     const cutoff = Date.now() - 75000;
     let activeUsers = 0;
+    const rows = [];
     snap.docs.forEach(d => {
-      const lastSeen = Number((d.data() || {}).lastSeen || 0);
+      const data = d.data() || {};
+      rows.push({ id: d.id, ...data });
+      const lastSeen = Number(data.lastSeen || 0);
       if (lastSeen >= cutoff) activeUsers += 1;
     });
+    adminState.presenceSessions = rows;
     adminState.onlineCount = activeUsers;
     if (adminState.tab === "overview") renderActiveTab();
   });
