@@ -1696,6 +1696,3 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
-```[cite: 13, 14, 15]
-
-Depois de subir esse `app.js` no GitHub e conferir o comportamento no portal, me mande o **`admin.js`** (e, se quiser, o **`admin.html`**) para montarmos o editor com sugestão inteligente de selos, autor com padrão `Redação Radar`, data fixada, fotos arrastáveis/posicionáveis, bloco HTML/incorporar, SEO e o painel de métricas (tempo médio, aparelhos/SO e países).
