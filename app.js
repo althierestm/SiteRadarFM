@@ -20,6 +20,7 @@ const state = {
   news: [...(FALLBACK_CONTENT.news || [])],
   rssNews: [],
   rssMusicNews: [],
+  musicPage: 0,
   launch: { ...(FALLBACK_CONTENT.launch || {}) },
   activeLaunchClip: null,
   topHits: [...(FALLBACK_CONTENT.topHits || [])],
@@ -1003,7 +1004,8 @@ async function fetchMusicRssNews() {
     if (loadedItems.length) break;
   }
 
-  state.rssMusicNews = loadedItems.slice(0, 20);
+  state.rssMusicNews = loadedItems.slice(0, 24);
+  state.musicPage = 0;
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
@@ -1337,54 +1339,44 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
   }
 }
 
-function ensureMusicCarouselControls(musicGrid) {
+function stepMusicPage(delta, totalPages = 1) {
+  if (totalPages <= 1) return;
+  state.musicPage = (state.musicPage + delta + totalPages) % totalPages;
+  renderNewsSections();
+}
+
+function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
   if (!musicGrid || !musicGrid.parentElement) return;
   const parent = musicGrid.parentElement;
 
-  if (!document.getElementById("musicCarouselStyle")) {
-    const styleEl = document.createElement("style");
-    styleEl.id = "musicCarouselStyle";
-    styleEl.textContent = `
-      #musicNewsGrid {
-        scrollbar-width: none;
-        -ms-overflow-style: none;
-      }
-      #musicNewsGrid::-webkit-scrollbar {
-        display: none;
-      }
-    `;
-    document.head.appendChild(styleEl);
-  }
+  musicGrid.style.removeProperty("grid-auto-flow");
+  musicGrid.style.removeProperty("grid-auto-columns");
+  musicGrid.style.removeProperty("grid-template-rows");
+  musicGrid.style.overflowX = "";
+  musicGrid.style.overflowY = "";
 
-  musicGrid.style.display = "grid";
-  musicGrid.style.gridTemplateRows = "repeat(2, auto)";
-  musicGrid.style.gridAutoFlow = "column";
-  musicGrid.style.gridAutoColumns = "minmax(240px, calc((100% - 48px) / 4))";
-  musicGrid.style.overflowX = "auto";
-  musicGrid.style.overflowY = "hidden";
-  musicGrid.style.scrollBehavior = "smooth";
-  musicGrid.style.gap = "16px";
-  musicGrid.style.paddingBottom = "4px";
-
-  if (!document.getElementById("musicCarouselNav")) {
-    const navWrap = document.createElement("div");
+  let navWrap = document.getElementById("musicCarouselNav");
+  if (!navWrap) {
+    navWrap = document.createElement("div");
     navWrap.id = "musicCarouselNav";
     navWrap.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px";
     navWrap.innerHTML = `
+      <span id="musicPageIndicator" style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-right:4px"></span>
       <button type="button" id="musicNewsPrevBtn" aria-label="Matérias anteriores de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">‹</button>
       <button type="button" id="musicNewsNextBtn" aria-label="Próximas matérias de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">›</button>
     `;
     parent.insertBefore(navWrap, musicGrid);
-
-    document.getElementById("musicNewsPrevBtn")?.addEventListener("click", () => {
-      const step = Math.max(260, musicGrid.clientWidth * 0.75);
-      musicGrid.scrollBy({ left: -step, behavior: "smooth" });
-    });
-    document.getElementById("musicNewsNextBtn")?.addEventListener("click", () => {
-      const step = Math.max(260, musicGrid.clientWidth * 0.75);
-      musicGrid.scrollBy({ left: step, behavior: "smooth" });
-    });
   }
+
+  const indicator = document.getElementById("musicPageIndicator");
+  if (indicator) {
+    indicator.textContent = `${state.musicPage + 1}/${Math.max(1, totalPages)}`;
+  }
+
+  const prevBtn = document.getElementById("musicNewsPrevBtn");
+  const nextBtn = document.getElementById("musicNewsNextBtn");
+  if (prevBtn) prevBtn.onclick = () => stepMusicPage(-1, totalPages);
+  if (nextBtn) nextBtn.onclick = () => stepMusicPage(1, totalPages);
 }
 
 function renderNewsSections() {
@@ -1437,21 +1429,39 @@ function renderNewsSections() {
     const combinedMusic = [
       ...sortedAll.filter(n => n.section === "musica"),
       ...(state.rssMusicNews || [])
-    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    const musicList = combinedMusic.slice(0, 20);
+    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 24);
+
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(combinedMusic.length / pageSize));
+    if (state.musicPage >= totalPages) state.musicPage = 0;
+    const startIdx = state.musicPage * pageSize;
+    const pageItems = combinedMusic.slice(startIdx, startIdx + pageSize);
+
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
-      ensureMusicCarouselControls(musicGrid);
-      musicGrid.innerHTML = musicList.map(item => {
+      ensureMusicCarouselControls(musicGrid, totalPages);
+      const cardsHtml = pageItems.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
-          <a href="${getArticleHref(item)}" class="news-card-std" style="min-width:0;display:flex;flex-direction:column">
-            <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;display:block">
+          <a href="${getArticleHref(item)}" class="news-card-std">
+            <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
             <h3 style="margin-top:4px">${item.title || ""}</h3>
           </a>
         `;
-      }).join("");
+      });
+
+      if (totalPages > 1 && pageItems.length === pageSize) {
+        cardsHtml.push(`
+          <button type="button" onclick="stepMusicPage(1, ${totalPages})" class="news-card-std" style="border:1.5px dashed rgba(234,88,12,0.45);background:rgba(234,88,12,0.04);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:180px;cursor:pointer;padding:20px">
+            <span style="font-size:0.72rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${CATEGORY_COLORS.musica.main}">MUNDO DA MÚSICA</span>
+            <h3 style="margin-top:8px;color:${CATEGORY_COLORS.musica.main}">Ver mais matérias ›</h3>
+            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Página ${state.musicPage + 1} de ${totalPages}</p>
+          </button>
+        `);
+      }
+
+      musicGrid.innerHTML = cardsHtml.join("");
     }
 
     styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
