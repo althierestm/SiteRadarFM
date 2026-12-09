@@ -281,7 +281,7 @@
         <button class="nav-tab" data-tab="news">Notícias e Editorias</button>
         <button class="nav-tab" data-tab="artists">Artistas em Alta</button>
         <button class="nav-tab" data-tab="launch">Lançamento (Clipe)</button>
-        <button class="nav-tab" data-tab="topHits">As Mais Tocadas</button>
+        <button class="nav-tab" data-tab="topHits" data-supports-clip-url="true">As Mais Tocadas</button>
         <button class="nav-tab" data-tab="schedule">Programação e No Ar</button>
         <button class="nav-tab" data-tab="feed">Tá no Feed (Reels)</button>
         <button class="nav-tab" data-tab="listeners">Radar Maníacos (Ouvintes)</button>
@@ -306,13 +306,24 @@
     </main>
   </div>
 
-  <div class="admin-modal-bg" id="editorModalBg">
+  <div class="admin-modal-bg" id="editorModalBg" data-clip-target="launchContainer">
     <div class="admin-modal">
       <div class="panel-header">
         <h2 id="editorModalTitle">Editar Item</h2>
         <button class="btn-secondary" onclick="closeEditorModal()">Fechar</button>
       </div>
-      <form id="editorModalForm"></form>
+      <form id="editorModalForm" data-youtube-field-name="youtubeUrl">
+        <div class="field-group" id="topHitClipFieldGroup" data-field-for="topHits">
+          <label for="topHitYoutubeInput">Link do Clipe no YouTube (toca no espaço Lançamento)</label>
+          <input
+            type="url"
+            class="field-input"
+            id="topHitYoutubeInput"
+            name="youtubeUrl"
+            placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/..."
+          >
+        </div>
+      </form>
     </div>
   </div>
 
