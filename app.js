@@ -1315,7 +1315,7 @@ function renderArticleBodyWithPhotos(item) {
               <a href="${getArticleHref(rel)}" class="news-card-std" style="display:flex;flex-direction:column;gap:6px;text-decoration:none">
                 <img src="${getSafeImageUrl(rel.image)}" ${getFallbackLogoAttr()} alt="${rel.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block">
                 <span style="font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${relTheme.main}">${tagLabel}</span>
-                <h4 style="margin:0;font-size:0.95rem;line-height:1.35">${rel.title || ""}</h4>
+                <h4 style="margin:0;font-size:0.95rem;line-height:1.35;color:${relTheme.main}">${rel.title || ""}</h4>
               </a>
             `;
           }).join("")}
@@ -1351,6 +1351,8 @@ function renderArticleReader(articleId, shouldScroll = true) {
 
   if (!item) {
     applySeoForArticle(null);
+    const titleResetEl = document.getElementById("readerTitle");
+    if (titleResetEl) titleResetEl.style.color = "";
     homeSec.style.display = "";
     homeSec.style.opacity = "1";
     readerSec.style.display = "none";
@@ -1360,6 +1362,7 @@ function renderArticleReader(articleId, shouldScroll = true) {
 
   applySeoForArticle(item);
 
+  const mainTheme = getCategoryTheme(item, item.badge || "");
   const tags = Array.isArray(item.tags) && item.tags.length ? item.tags : [item.badge || "NOTÍCIAS"];
 
   const tagsRow = document.getElementById("readerTagsRow");
@@ -1371,7 +1374,10 @@ function renderArticleReader(articleId, shouldScroll = true) {
   }
 
   const titleEl = document.getElementById("readerTitle");
-  if (titleEl) titleEl.textContent = item.title || "";
+  if (titleEl) {
+    titleEl.textContent = item.title || "";
+    titleEl.style.color = mainTheme.main;
+  }
 
   const subEl = document.getElementById("readerSubtitle");
   if (subEl) {
@@ -1439,6 +1445,8 @@ function openArticleInline(articleId, updateUrl = true) {
 function closeArticleInline(updateUrl = true, anchorSelector = null) {
   state.activeArticleId = null;
   applySeoForArticle(null);
+  const titleEl = document.getElementById("readerTitle");
+  if (titleEl) titleEl.style.color = "";
   if (updateUrl) {
     try {
       const url = new URL(window.location.href);
@@ -1615,7 +1623,7 @@ function renderNewsSections() {
                 <img class="news-side-thumb" src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
                 <div>
                   <div class="news-side-kicker" style="color:${itemTheme.main};font-weight:800">${item.badge || "NOTÍCIAS"}</div>
-                  <div class="news-side-title">${item.title || ""}</div>
+                  <div class="news-side-title" style="color:${itemTheme.main}">${item.title || ""}</div>
                   <div class="news-side-time">${itemDate}</div>
                 </div>
               </a>
@@ -1648,7 +1656,7 @@ function renderNewsSections() {
           <a href="${getArticleHref(item)}" class="news-card-std">
             <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${mTheme.main};margin-top:8px">${item.badge || "MÚSICA"}</div>
-            <h3 style="margin-top:4px">${item.title || ""}</h3>
+            <h3 style="margin-top:4px;color:${mTheme.main}">${item.title || ""}</h3>
           </a>
         `;
       }).join("");
@@ -1674,7 +1682,7 @@ function renderNewsSections() {
           <a href="${getArticleHref(item)}" class="news-card-std">
             <img src="${getSafeImageUrl(item.image)}" ${getFallbackLogoAttr()} alt="${item.title || ""}">
             <div style="font-size:0.72rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${eTheme.main};margin-top:8px">${item.badge || "ESPORTE"}</div>
-            <h3 style="margin-top:4px">${item.title || ""}</h3>
+            <h3 style="margin-top:4px;color:${eTheme.main}">${item.title || ""}</h3>
           </a>
         `;
       }).join("");
@@ -2034,7 +2042,7 @@ function runSearch(term) {
         <img class="news-side-thumb" src="${getSafeImageUrl(m.image)}" ${getFallbackLogoAttr()} alt="${m.title}">
         <div>
           <div class="news-side-kicker" style="color:${mTheme.main};font-weight:800">${m.badge || "NOTÍCIA"}</div>
-          <div class="news-side-title">${m.title}</div>
+          <div class="news-side-title" style="color:${mTheme.main}">${m.title}</div>
         </div>
       </a>
     `;
