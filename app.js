@@ -173,6 +173,75 @@ let presenceIntervalId = null;
 let activeTimeSeconds = 0;
 let lastActiveTick = Date.now();
 
+function guessArtworkMimeType(url) {
+  const clean = String(url || "").toLowerCase().split("?")[0];
+  if (clean.endsWith(".png")) return "image/png";
+  if (clean.endsWith(".webp")) return "image/webp";
+  return "image/jpeg";
+}
+
+function syncLockScreenMediaSession() {
+  if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+
+  const programLine = (state.currentProgramTitle || state.settings.stationName || "Radar FM 87.9").trim();
+  const trackTitle = (state.currentTrack?.title || "").trim();
+  const trackArtist = (state.currentTrack?.artist || "").trim();
+
+  let songAndArtistLine = "";
+  if (trackTitle && trackArtist) {
+    songAndArtistLine = `${trackTitle} — ${trackArtist}`;
+  } else if (trackTitle || trackArtist) {
+    songAndArtistLine = trackTitle || trackArtist;
+  } else {
+    songAndArtistLine = state.settings.stationName || "Radar FM 87.9";
+  }
+
+  const coverUrl = getSafeImageUrl(state.currentTrack?.cover || state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl);
+  const mimeType = guessArtworkMimeType(coverUrl);
+  const artworkList = coverUrl
+    ? [
+        { src: coverUrl, sizes: "96x96", type: mimeType },
+        { src: coverUrl, sizes: "192x192", type: mimeType },
+        { src: coverUrl, sizes: "512x512", type: mimeType }
+      ]
+    : [];
+
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: programLine,
+      artist: songAndArtistLine,
+      album: state.settings.stationName || "Radar FM 87.9",
+      artwork: artworkList
+    });
+    navigator.mediaSession.playbackState = state.isPlaying ? "playing" : "paused";
+  } catch (e) {}
+}
+
+function initLockScreenMediaSessionHandlers() {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.setActionHandler("play", () => {
+      if (!state.isPlaying) {
+        toggleRadioStream();
+      } else {
+        syncLockScreenMediaSession();
+      }
+    });
+    navigator.mediaSession.setActionHandler("pause", () => {
+      if (state.isPlaying) {
+        toggleRadioStream();
+      } else {
+        syncLockScreenMediaSession();
+      }
+    });
+    navigator.mediaSession.setActionHandler("stop", () => {
+      if (state.isPlaying) {
+        toggleRadioStream();
+      }
+    });
+  } catch (e) {}
+}
+
 function getBrasiliaDateKey(dateObj = new Date()) {
   const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const y = brDate.getFullYear();
@@ -365,6 +434,7 @@ function syncStudioLiveInfo() {
     rdsEl.textContent = combined;
   }
   applySmartMarqueeToBox("studioRdsBox");
+  syncLockScreenMediaSession();
 }
 
 function openStudioLiveTab() {
@@ -430,18 +500,22 @@ function toggleRadioStream() {
     audioEl.load();
     state.isPlaying = false;
     updatePlayIcons();
+    syncLockScreenMediaSession();
     return;
   }
 
   const streamUrl = (state.settings.streamUrl || "https://stream.zeno.fm/qrothx4gudetv").trim();
   audioEl.src = streamUrl;
   audioEl.load();
+  syncLockScreenMediaSession();
   audioEl.play().then(() => {
     state.isPlaying = true;
     updatePlayIcons();
+    syncLockScreenMediaSession();
   }).catch(() => {
     state.isPlaying = false;
     updatePlayIcons();
+    syncLockScreenMediaSession();
     showToast("Não foi possível iniciar o áudio. Verifique o link do streaming no painel.");
   });
 }
@@ -1938,6 +2012,10 @@ function applySettingsToDom() {
     if (el && s.logoUrl) el.src = s.logoUrl;
   });
 
+  if (!lastRdsString && s.logoUrl) {
+    state.currentTrack.cover = s.logoUrl;
+  }
+
   const footerLogoEl = document.getElementById("footerLogo");
   if (footerLogoEl) {
     footerLogoEl.src = s.footerLogoUrl || RADAR_CONFIG.defaultSettings.footerLogoUrl;
@@ -2006,6 +2084,7 @@ function applySettingsToDom() {
     if (link2) link2.href = s.appUrl;
   }
 
+  syncLockScreenMediaSession();
   updateAllRdsMarquees();
 }
 
@@ -2107,6 +2186,7 @@ function bindFirestoreRealtime() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initLockScreenMediaSessionHandlers();
   applySettingsToDom();
   renderBanners();
   renderPromos();
@@ -2116,6 +2196,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderTopHits();
   renderSchedule(false);
   renderFeed();
+  syncLockScreenMediaSession();
   initListenerLocationAndWeather();
   fetchRssNews();
   fetchMusicRssNews();
