@@ -84,6 +84,20 @@ function normalizeUf(rawState = "", isoCode = "") {
   return String(rawState || "").trim().toUpperCase().slice(0, 2) || "MG";
 }
 
+function isSportArticleItem(item) {
+  if (!item) return false;
+  const sec = String(item.section || "").toLowerCase().trim();
+  const badge = String(item.badge || "").toLowerCase().trim();
+  const tagsStr = Array.isArray(item.tags) ? item.tags.join(" ").toLowerCase() : "";
+  const combined = `${badge} ${tagsStr}`;
+
+  if (item.isRss && sec === "institucional") {
+    return true;
+  }
+
+  return combined.includes("esporte") || combined.includes("futebol") || combined.includes("esportivo");
+}
+
 function getCategoryTheme(item, labelOverride = "") {
   if (!item && !labelOverride) return CATEGORY_COLORS.geral;
   const sec = String(item?.section || "").toLowerCase();
@@ -1372,56 +1386,31 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
   }
 }
 
+function slideGridSmoothly(grid, delta) {
+  if (!grid) return;
+  const offsetPx = delta > 0 ? Math.min(80, Math.round(grid.clientWidth * 0.14)) : -Math.min(80, Math.round(grid.clientWidth * 0.14));
+  grid.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)";
+  grid.style.transform = `translateX(${offsetPx}px)`;
+  setTimeout(() => {
+    grid.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)";
+    grid.style.transform = "translateX(0px)";
+  }, 140);
+}
+
 function stepMusicPage(delta, totalPages = 1) {
   if (totalPages <= 1) return;
   const musicGrid = document.getElementById("musicNewsGrid");
-  if (musicGrid && musicGrid.dataset.sliding === "1") return;
-
-  const nextPage = (state.musicPage + delta + totalPages) % totalPages;
-  if (!musicGrid) {
-    state.musicPage = nextPage;
-    renderNewsSections();
-    return;
-  }
-
-  musicGrid.dataset.sliding = "1";
-  const exitX = delta > 0 ? "-42px" : "42px";
-  musicGrid.style.transition = "transform 0.22s ease, opacity 0.22s ease";
-  musicGrid.style.transform = `translateX(${exitX})`;
-  musicGrid.style.opacity = "0";
-
-  setTimeout(() => {
-    state.musicPage = nextPage;
-    state.musicSlideDir = delta;
-    renderNewsSections();
-    musicGrid.dataset.sliding = "0";
-  }, 210);
+  state.musicPage = (state.musicPage + delta + totalPages) % totalPages;
+  renderNewsSections();
+  slideGridSmoothly(musicGrid, delta);
 }
 
 function stepSportPage(delta, totalPages = 1) {
   if (totalPages <= 1) return;
   const sportGrid = document.getElementById("institutionalNewsGrid");
-  if (sportGrid && sportGrid.dataset.sliding === "1") return;
-
-  const nextPage = (state.sportPage + delta + totalPages) % totalPages;
-  if (!sportGrid) {
-    state.sportPage = nextPage;
-    renderNewsSections();
-    return;
-  }
-
-  sportGrid.dataset.sliding = "1";
-  const exitX = delta > 0 ? "-42px" : "42px";
-  sportGrid.style.transition = "transform 0.22s ease, opacity 0.22s ease";
-  sportGrid.style.transform = `translateX(${exitX})`;
-  sportGrid.style.opacity = "0";
-
-  setTimeout(() => {
-    state.sportPage = nextPage;
-    state.sportSlideDir = delta;
-    renderNewsSections();
-    sportGrid.dataset.sliding = "0";
-  }, 210);
+  state.sportPage = (state.sportPage + delta + totalPages) % totalPages;
+  renderNewsSections();
+  slideGridSmoothly(sportGrid, delta);
 }
 
 function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
@@ -1546,15 +1535,6 @@ function renderNewsSections() {
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
       ensureMusicCarouselControls(musicGrid, totalPages);
-      const slideDir = state.musicSlideDir || 0;
-      state.musicSlideDir = 0;
-
-      if (slideDir !== 0) {
-        musicGrid.style.transition = "none";
-        musicGrid.style.transform = `translateX(${slideDir > 0 ? "42px" : "-42px"})`;
-        musicGrid.style.opacity = "0";
-      }
-
       musicGrid.innerHTML = pageItems.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
@@ -1565,40 +1545,22 @@ function renderNewsSections() {
           </a>
         `;
       }).join("");
-
-      if (slideDir !== 0) {
-        void musicGrid.offsetWidth;
-        requestAnimationFrame(() => {
-          musicGrid.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease";
-          musicGrid.style.transform = "translateX(0)";
-          musicGrid.style.opacity = "1";
-        });
-      }
     }
 
     styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
-    const combinedSport = [
-      ...sortedAll.filter(n => n.section === "institucional"),
-      ...(state.rssSportNews || [])
+    const filteredSportItems = [
+      ...sortedAll.filter(n => n.section === "institucional" && isSportArticleItem(n)),
+      ...(state.rssSportNews || []).filter(n => isSportArticleItem(n))
     ].slice(0, 40);
 
-    const sportTotalPages = Math.max(1, Math.ceil(combinedSport.length / pageSize));
+    const sportTotalPages = Math.max(1, Math.ceil(filteredSportItems.length / pageSize));
     if (state.sportPage >= sportTotalPages) state.sportPage = 0;
     const sportStartIdx = state.sportPage * pageSize;
-    const sportPageItems = combinedSport.slice(sportStartIdx, sportStartIdx + pageSize);
+    const sportPageItems = filteredSportItems.slice(sportStartIdx, sportStartIdx + pageSize);
 
     const instGrid = document.getElementById("institutionalNewsGrid");
     if (instGrid) {
       ensureSportCarouselControls(instGrid, sportTotalPages);
-      const sportSlideDir = state.sportSlideDir || 0;
-      state.sportSlideDir = 0;
-
-      if (sportSlideDir !== 0) {
-        instGrid.style.transition = "none";
-        instGrid.style.transform = `translateX(${sportSlideDir > 0 ? "42px" : "-42px"})`;
-        instGrid.style.opacity = "0";
-      }
-
       instGrid.innerHTML = sportPageItems.map(item => {
         const eTheme = getCategoryTheme(item, item.badge || "ESPORTE");
         return `
@@ -1609,15 +1571,6 @@ function renderNewsSections() {
           </a>
         `;
       }).join("");
-
-      if (sportSlideDir !== 0) {
-        void instGrid.offsetWidth;
-        requestAnimationFrame(() => {
-          instGrid.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease";
-          instGrid.style.transform = "translateX(0)";
-          instGrid.style.opacity = "1";
-        });
-      }
     }
   } catch (e) {}
 }
