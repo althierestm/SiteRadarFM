@@ -142,6 +142,30 @@ function getFallbackLogoAttr() {
   return `onerror="if(this.dataset.fbApplied)return;this.dataset.fbApplied='1';this.src='${fallback}'"`;
 }
 
+function adaptMediaFrameToAspect(imgEl, ratio) {
+  if (!imgEl || !ratio || Number.isNaN(ratio) || ratio <= 0) return;
+  const clampedRatio = Math.max(0.65, Math.min(2.2, ratio));
+  imgEl.style.aspectRatio = String(clampedRatio.toFixed(4));
+  imgEl.style.height = "auto";
+  imgEl.style.maxHeight = clampedRatio < 1 ? "640px" : "560px";
+  imgEl.style.objectFit = "contain";
+  imgEl.style.backgroundColor = "#0b1224";
+}
+
+function bindNaturalAspectRatio(imgEl) {
+  if (!imgEl) return;
+  const applyNow = () => {
+    if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+      adaptMediaFrameToAspect(imgEl, imgEl.naturalWidth / imgEl.naturalHeight);
+    }
+  };
+  if (imgEl.complete && imgEl.naturalWidth > 0) {
+    applyNow();
+  } else {
+    imgEl.addEventListener("load", applyNow, { once: true });
+  }
+}
+
 const audioEl = document.getElementById("radioAudio");
 let rdsEventSource = null;
 let lastRdsString = "";
@@ -803,11 +827,55 @@ function extractFirstImageFromHtml(htmlString) {
   return match && match[1] ? match[1] : "";
 }
 
-function stripHtmlToText(htmlString) {
+function convertHtmlToStructuredText(htmlString) {
   if (!htmlString) return "";
+  const prepared = String(htmlString)
+    .replace(/<blockquote[^>]*>/gi, "\n\n> ")
+    .replace(/<\/blockquote>/gi, "\n\n")
+    .replace(/<\/(?:p|div|h1|h2|h3|h4|h5|h6|li|section|article|tr)>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ");
+
   const tempDiv = document.createElement("div");
-  tempDiv.innerHTML = htmlString;
-  return (tempDiv.textContent || "").replace(/\s+/g, " ").trim();
+  tempDiv.innerHTML = prepared;
+  const rawText = (tempDiv.textContent || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .trim();
+
+  const existingBlocks = rawText
+    .split(/\n{2,}/)
+    .map(b => b.replace(/\n+/g, " ").replace(/\s{2,}/g, " ").trim())
+    .filter(Boolean);
+
+  if (existingBlocks.length > 1) {
+    return existingBlocks.join("\n\n");
+  }
+
+  const singleBlock = existingBlocks[0] || "";
+  if (!singleBlock) return "";
+
+  const sentences = singleBlock.match(/[^.!?…]+(?:[.!?…]+["”’)]*)?/g) || [singleBlock];
+  const groupedParagraphs = [];
+  let currentGroup = [];
+
+  sentences.forEach(rawSent => {
+    const sent = rawSent.trim();
+    if (!sent) return;
+    currentGroup.push(sent);
+    const currentLen = currentGroup.join(" ").length;
+    if (currentGroup.length >= 2 && currentLen >= 220) {
+      groupedParagraphs.push(currentGroup.join(" "));
+      currentGroup = [];
+    }
+  });
+
+  if (currentGroup.length) {
+    groupedParagraphs.push(currentGroup.join(" "));
+  }
+
+  return groupedParagraphs.join("\n\n");
 }
 
 function parseRssJsonItems(items, options = {}) {
@@ -839,7 +907,8 @@ function parseRssJsonItems(items, options = {}) {
         : defaultSourceLabel;
 
     const rawHtml = entry.content || entry.description || "";
-    const plainText = stripHtmlToText(rawHtml);
+    const formattedText = convertHtmlToStructuredText(rawHtml);
+    const plainLead = formattedText.replace(/^>\s*/gm, "").replace(/\n+/g, " ").trim();
     const image =
       entry.thumbnail ||
       entry.enclosure?.link ||
@@ -857,8 +926,8 @@ function parseRssJsonItems(items, options = {}) {
       badge: badgeLabel,
       tags: categories.length ? [badgeLabel, ...categories.slice(0, 3)] : [badgeLabel],
       title: title || "Matéria Radar FM",
-      subtitle: plainText.slice(0, 180),
-      content: plainText,
+      subtitle: plainLead.slice(0, 180),
+      content: formattedText,
       image,
       dateLabel,
       publishedAt: createdAt,
@@ -909,7 +978,8 @@ function parseRssItems(xmlText, options = {}) {
 
     const encodedContent = node.getElementsByTagName("content:encoded")[0]?.textContent || "";
     const rawDesc = encodedContent || node.querySelector("content, description, summary")?.textContent || "";
-    const plainText = stripHtmlToText(rawDesc);
+    const formattedText = convertHtmlToStructuredText(rawDesc);
+    const plainLead = formattedText.replace(/^>\s*/gm, "").replace(/\n+/g, " ").trim();
 
     const mediaNode =
       node.querySelector("enclosure[url]") ||
@@ -938,8 +1008,8 @@ function parseRssItems(xmlText, options = {}) {
       badge: badgeLabel,
       tags: categories.length ? [badgeLabel, ...categories.slice(0, 3)] : [badgeLabel],
       title: title || "Matéria Radar FM",
-      subtitle: plainText.slice(0, 180),
-      content: plainText,
+      subtitle: plainLead.slice(0, 180),
+      content: formattedText,
       image,
       dateLabel,
       publishedAt: createdAt,
@@ -1154,10 +1224,41 @@ function applySeoForArticle(item) {
   scriptEl.textContent = JSON.stringify(schemaData);
 }
 
+function renderFormattedParagraphBlock(paraText, accentColor) {
+  const trimmed = String(paraText || "").trim();
+  if (!trimmed) return "";
+
+  const isBlockquote = /^>\s*/.test(trimmed);
+  const cleanQuoteText = trimmed.replace(/^>\s*/, "").trim();
+
+  if (isBlockquote) {
+    return `
+      <blockquote style="margin:20px 0;padding:14px 18px;border-left:4px solid ${accentColor};background:rgba(15,23,42,0.04);border-radius:0 10px 10px 0;font-style:italic;line-height:1.65">
+        ${cleanQuoteText}
+      </blockquote>
+    `;
+  }
+
+  const inlineQuoteMatch = trimmed.match(/^(["“][^"”]{12,260}["”])\s*(?:—|-|–)?\s*(.{0,90})$/);
+  if (inlineQuoteMatch && trimmed.length < 340) {
+    const quoteBody = inlineQuoteMatch[1];
+    const quoteAttr = (inlineQuoteMatch[2] || "").trim();
+    return `
+      <blockquote style="margin:20px 0;padding:14px 18px;border-left:4px solid ${accentColor};background:rgba(15,23,42,0.04);border-radius:0 10px 10px 0;line-height:1.65">
+        <p style="margin:0;font-style:italic">${quoteBody}</p>
+        ${quoteAttr ? `<footer style="margin-top:6px;font-size:0.84rem;font-weight:700;color:var(--text-muted)">${quoteAttr}</footer>` : ""}
+      </blockquote>
+    `;
+  }
+
+  return `<p style="margin:0 0 16px;line-height:1.72">${trimmed}</p>`;
+}
+
 function renderArticleBodyWithPhotos(item) {
   const rawContent = item.content || item.subtitle || "";
+  const theme = getCategoryTheme(item);
   const paragraphs = rawContent
-    .split(/\n+/)
+    .split(/\n{2,}/)
     .map(p => p.trim())
     .filter(Boolean);
 
@@ -1166,13 +1267,13 @@ function renderArticleBodyWithPhotos(item) {
 
   paragraphs.forEach((para, idx) => {
     const pNum = idx + 1;
-    html += `<p style="margin-bottom:14px">${para}</p>`;
+    html += renderFormattedParagraphBlock(para, theme.main);
 
     const photosHere = midPhotos.filter(ph => Number(ph.afterParagraph || 2) === pNum);
     photosHere.forEach(ph => {
       html += `
-        <figure style="margin:20px 0">
-          <img src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+        <figure style="margin:22px 0">
+          <img class="article-adaptive-img" src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;height:auto;border-radius:12px;display:block">
           ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
         </figure>
       `;
@@ -1184,8 +1285,8 @@ function renderArticleBodyWithPhotos(item) {
     .filter(ph => !usedPositions.has(Number(ph.afterParagraph || 2)))
     .forEach(ph => {
       html += `
-        <figure style="margin:20px 0">
-          <img src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;max-height:420px;object-fit:cover;border-radius:12px;display:block">
+        <figure style="margin:22px 0">
+          <img class="article-adaptive-img" src="${getSafeImageUrl(ph.url)}" ${getFallbackLogoAttr()} alt="${ph.caption || item.title}" style="width:100%;height:auto;border-radius:12px;display:block">
           ${ph.caption ? `<figcaption style="font-size:0.82rem;color:var(--text-muted);margin-top:6px">${ph.caption}</figcaption>` : ""}
         </figure>
       `;
@@ -1196,25 +1297,24 @@ function renderArticleBodyWithPhotos(item) {
   }
 
   if (item.externalUrl) {
-    html += `<p style="margin-top:16px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa na fonte original</a></p>`;
+    html += `<p style="margin-top:18px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa na fonte original</a></p>`;
   }
 
   const related = getRelatedArticles(item, 4);
   if (related.length) {
-    const relTheme = getCategoryTheme(item);
     html += `
       <div id="relatedArticlesBox" style="margin-top:32px;padding-top:22px;border-top:1px solid rgba(15,23,42,0.12)">
-        <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${relTheme.main};margin-bottom:12px">
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${theme.main};margin-bottom:12px">
           VEJA TAMBÉM • SUGESTÕES RELACIONADAS
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px">
           ${related.map(rel => {
-            const theme = getCategoryTheme(rel);
+            const relTheme = getCategoryTheme(rel);
             const tagLabel = (Array.isArray(rel.tags) && rel.tags[0]) || rel.badge || "NOTÍCIAS";
             return `
               <a href="${getArticleHref(rel)}" class="news-card-std" style="display:flex;flex-direction:column;gap:6px;text-decoration:none">
                 <img src="${getSafeImageUrl(rel.image)}" ${getFallbackLogoAttr()} alt="${rel.title || ""}" style="width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block">
-                <span style="font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${theme.main}">${tagLabel}</span>
+                <span style="font-size:0.68rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${relTheme.main}">${tagLabel}</span>
                 <h4 style="margin:0;font-size:0.95rem;line-height:1.35">${rel.title || ""}</h4>
               </a>
             `;
@@ -1288,16 +1388,23 @@ function renderArticleReader(articleId, shouldScroll = true) {
 
   const coverEl = document.getElementById("readerCover");
   if (coverEl) {
+    coverEl.style.removeProperty("aspect-ratio");
+    coverEl.style.removeProperty("max-height");
+    coverEl.style.height = "auto";
     coverEl.src = getSafeImageUrl(item.image);
     coverEl.onerror = () => {
       coverEl.onerror = null;
       coverEl.src = state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl;
     };
     coverEl.alt = item.title || "";
+    bindNaturalAspectRatio(coverEl);
   }
 
   const bodyEl = document.getElementById("readerBody");
-  if (bodyEl) bodyEl.innerHTML = renderArticleBodyWithPhotos(item);
+  if (bodyEl) {
+    bodyEl.innerHTML = renderArticleBodyWithPhotos(item);
+    bodyEl.querySelectorAll(".article-adaptive-img").forEach(bindNaturalAspectRatio);
+  }
 
   readerSec.style.transition = "opacity 0.28s ease";
   homeSec.style.transition = "opacity 0.2s ease";
