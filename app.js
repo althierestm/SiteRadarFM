@@ -21,6 +21,7 @@ const state = {
   rssNews: [],
   rssMusicNews: [],
   musicPage: 0,
+  musicSlideDir: 0,
   launch: { ...(FALLBACK_CONTENT.launch || {}) },
   activeLaunchClip: null,
   topHits: [...(FALLBACK_CONTENT.topHits || [])],
@@ -989,8 +990,7 @@ async function fetchMusicRssNews() {
   }
 
   const candidateFeeds = [
-    state.settings.musicRssUrl,
-    "https://www.tenhomaisdiscosqueamigos.com/feed/",
+    "https://portalpopline.com.br/feed/",
     "https://rollingstone.com.br/feed/"
   ].filter(Boolean);
 
@@ -1006,6 +1006,7 @@ async function fetchMusicRssNews() {
 
   state.rssMusicNews = loadedItems.slice(0, 40);
   state.musicPage = 0;
+  state.musicSlideDir = 0;
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
@@ -1341,8 +1342,28 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
 
 function stepMusicPage(delta, totalPages = 1) {
   if (totalPages <= 1) return;
-  state.musicPage = (state.musicPage + delta + totalPages) % totalPages;
-  renderNewsSections();
+  const musicGrid = document.getElementById("musicNewsGrid");
+  if (musicGrid && musicGrid.dataset.sliding === "1") return;
+
+  const nextPage = (state.musicPage + delta + totalPages) % totalPages;
+  if (!musicGrid) {
+    state.musicPage = nextPage;
+    renderNewsSections();
+    return;
+  }
+
+  musicGrid.dataset.sliding = "1";
+  const exitX = delta > 0 ? "-42px" : "42px";
+  musicGrid.style.transition = "transform 0.22s ease, opacity 0.22s ease";
+  musicGrid.style.transform = `translateX(${exitX})`;
+  musicGrid.style.opacity = "0";
+
+  setTimeout(() => {
+    state.musicPage = nextPage;
+    state.musicSlideDir = delta;
+    renderNewsSections();
+    musicGrid.dataset.sliding = "0";
+  }, 210);
 }
 
 function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
@@ -1354,6 +1375,7 @@ function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
   musicGrid.style.removeProperty("grid-template-rows");
   musicGrid.style.overflowX = "";
   musicGrid.style.overflowY = "";
+  parent.style.overflowX = "hidden";
 
   let navWrap = document.getElementById("musicCarouselNav");
   if (!navWrap) {
@@ -1437,6 +1459,15 @@ function renderNewsSections() {
     const musicGrid = document.getElementById("musicNewsGrid");
     if (musicGrid) {
       ensureMusicCarouselControls(musicGrid, totalPages);
+      const slideDir = state.musicSlideDir || 0;
+      state.musicSlideDir = 0;
+
+      if (slideDir !== 0) {
+        musicGrid.style.transition = "none";
+        musicGrid.style.transform = `translateX(${slideDir > 0 ? "42px" : "-42px"})`;
+        musicGrid.style.opacity = "0";
+      }
+
       musicGrid.innerHTML = pageItems.map(item => {
         const mTheme = getCategoryTheme(item, item.badge || "MÚSICA");
         return `
@@ -1447,6 +1478,15 @@ function renderNewsSections() {
           </a>
         `;
       }).join("");
+
+      if (slideDir !== 0) {
+        void musicGrid.offsetWidth;
+        requestAnimationFrame(() => {
+          musicGrid.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease";
+          musicGrid.style.transform = "translateX(0)";
+          musicGrid.style.opacity = "1";
+        });
+      }
     }
 
     styleSectionHeadingAbove("institutionalNewsGrid", CATEGORY_COLORS.esporte.main, "Esportes no Radar");
