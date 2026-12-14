@@ -1383,8 +1383,8 @@ html.high-contrast .player-bar {
   height: 310px;
   margin: 0 auto;
   border-radius: 50%;
-  padding: 12px;
-  background: rgba(5, 36, 162, 0.14);
+  padding: 7px;
+  background: rgba(5, 36, 162, 0.12);
   box-shadow: var(--shadow-lg);
 }
 
@@ -1394,14 +1394,16 @@ html.high-contrast .player-bar {
   inset: 0;
   border-radius: 50%;
   background: conic-gradient(
-    from -90deg,
-    #1e37d9 0%,
-    #3b82f6 var(--host-progress),
+    from 0deg,
+    #60a5fa 0%,
+    #2563eb calc(var(--host-progress) * 0.45),
+    #0524a2 calc(var(--host-progress) * 0.8),
+    #ef3b3b var(--host-progress),
     transparent var(--host-progress),
     transparent 100%
   );
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 12px), #000 calc(100% - 11px));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
   pointer-events: none;
   z-index: 2;
 }
@@ -2165,27 +2167,35 @@ html.high-contrast .article-reader-card {
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
   .on-air-card { flex-direction: column; text-align: center; }
   .sticky-mini-player {
-    width: auto;
-    max-width: calc(100vw - 20px);
+    left: 10px;
     right: 10px;
     bottom: 10px;
-    border-radius: 999px;
-    padding: 4px 10px 4px 5px;
+    width: auto;
+    border-radius: 16px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .sticky-mini-player .mini-cover-wrap {
-    display: none;
+  .sticky-mini-player .mini-cover-wrap,
+  .sticky-mini-player .mini-bottom-bar,
+  .sticky-mini-player #miniToggleExpandBtn,
+  .sticky-mini-player #miniCollapseBtn,
+  .sticky-mini-player .mini-bar-vol {
+    display: none !important;
   }
-  .sticky-mini-player .mini-bottom-bar {
-    padding: 0;
-    gap: 8px;
-    background: transparent;
+  .sticky-mini-player .mini-bar-expanded-row {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
   }
-  .sticky-mini-player .mini-play-btn {
-    width: 34px;
-    height: 34px;
+  .site-footer {
+    padding-bottom: 112px;
   }
-  .sticky-mini-player.expanded .mini-bar-vol {
-    display: none;
+  .toast-msg {
+    bottom: 84px;
   }
   .article-reader-card { padding: 20px 18px; }
 }
