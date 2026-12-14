@@ -544,20 +544,60 @@ function updateAllRdsMarquees() {
   ].forEach(applySmartMarqueeToBox);
 }
 
+function isTopPlayerPastViewport() {
+  const topPlayer =
+    document.getElementById("playerBarAnchor") ||
+    document.querySelector(".player-bar-wrapper") ||
+    document.querySelector(".player-bar");
+
+  if (!topPlayer) {
+    return window.scrollY > 360;
+  }
+
+  const rect = topPlayer.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return window.scrollY > 360;
+  }
+
+  const headerOffset = getHeaderOffset();
+  return rect.bottom <= headerOffset;
+}
+
+function ensureTopPlayerVisibleOnMobile() {
+  const selectors = [
+    "#playerBarAnchor",
+    ".player-bar-wrapper",
+    ".player-bar",
+    ".main-player-bar",
+    ".hero-player-bar"
+  ];
+  selectors.forEach(sel => {
+    document.querySelectorAll(sel).forEach(el => {
+      if (window.getComputedStyle(el).display === "none") {
+        el.style.display = "block";
+      }
+    });
+  });
+}
+
 function syncMiniPlayerLayout() {
   const miniEl = document.getElementById("stickyMiniPlayer");
   const btnEl = document.getElementById("miniToggleExpandBtn");
   if (!miniEl) return;
 
+  ensureTopPlayerVisibleOnMobile();
+
   const mobile = isMobileViewport();
+  const pastTopPlayer = isTopPlayerPastViewport();
+
   if (mobile) {
     state.miniExpanded = true;
-  }
-
-  miniEl.classList.toggle("expanded", Boolean(state.miniExpanded || mobile));
-  miniEl.classList.toggle("mobile-fixed-bar", mobile);
-  if (mobile) {
-    miniEl.classList.add("visible");
+    miniEl.classList.add("expanded", "mobile-fixed-bar");
+    miniEl.classList.toggle("visible", pastTopPlayer);
+  } else {
+    miniEl.classList.remove("mobile-fixed-bar");
+    miniEl.classList.toggle("visible", pastTopPlayer || window.scrollY > 520);
+    miniEl.classList.toggle("expanded", Boolean(state.miniExpanded));
   }
 
   if (btnEl) {
@@ -2451,17 +2491,21 @@ function handleViewportScrollAndResize() {
   const header = document.getElementById("siteHeader");
   const mini = document.getElementById("stickyMiniPlayer");
   const mobile = isMobileViewport();
+  const pastTopPlayer = isTopPlayerPastViewport();
+
+  ensureTopPlayerVisibleOnMobile();
 
   if (header) header.classList.toggle("scrolled", window.scrollY > 60);
 
   if (mobile) {
     state.miniExpanded = true;
     if (mini) {
-      mini.classList.add("visible", "expanded", "mobile-fixed-bar");
+      mini.classList.add("expanded", "mobile-fixed-bar");
+      mini.classList.toggle("visible", pastTopPlayer);
     }
   } else if (mini) {
     mini.classList.remove("mobile-fixed-bar");
-    mini.classList.toggle("visible", window.scrollY > 520);
+    mini.classList.toggle("visible", pastTopPlayer || window.scrollY > 520);
     mini.classList.toggle("expanded", Boolean(state.miniExpanded));
   }
 
@@ -2652,3 +2696,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+```[cite: 15]
+
+Se também houver uma regra `@media (max-width: 768px)` no seu `styles.css` escondendo o player abaixo do banner (`display: none`), mantenha este trecho no final do `styles.css` (ou dentro do `<style>` do `index.html`) para garantir que o CSS externo não volte a ocultá-lo:
+
+```css
+@media (max-width: 768px) {
+  #playerBarAnchor,
+  .player-bar-wrapper,
+  .player-bar,
+  .main-player-bar,
+  .hero-player-bar {
+    display: block !important;
+  }
+
+  .sticky-mini-player,
+  .sticky-mini-player.expanded,
+  .sticky-mini-player.mobile-fixed-bar {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    transform: translateY(140%) !important;
+    width: auto !important;
+    max-width: none !important;
+    z-index: 980 !important;
+    display: flex !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  .sticky-mini-player.visible,
+  .sticky-mini-player.visible.expanded,
+  .sticky-mini-player.visible.mobile-fixed-bar {
+    transform: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+}
