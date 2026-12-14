@@ -13,9 +13,8 @@ const FALLBACK_CONTENT = typeof DEFAULT_CONTENT === "object" && DEFAULT_CONTENT 
 };
 
 const MOBILE_BREAKPOINT_PX = 768;
-const HERO_AUTO_RSS_CACHE_KEY = "radar_hero_auto_2x_daily_v1";
-const HERO_AUTO_REFRESH_MS = 12 * 60 * 60 * 1000;
-const DEFAULT_SLIDE_SECONDS = 7;
+const DEFAULT_BANNER_SECONDS = 7;
+const AUTO_SPOTLIGHT_REFRESH_MS = 8 * 60 * 60 * 1000;
 
 function isMobileViewport() {
   return window.innerWidth <= MOBILE_BREAKPOINT_PX;
@@ -40,6 +39,8 @@ const state = {
   schedule: [...(FALLBACK_CONTENT.schedule || [])],
   feed: [...(FALLBACK_CONTENT.feed || [])],
   currentBanner: 0,
+  bannerAnimSeq: 0,
+  spotlightRotationBucket: Math.floor(Date.now() / AUTO_SPOTLIGHT_REFRESH_MS),
   isPlaying: false,
   miniExpanded: isMobileViewport(),
   currentProgramTitle: "Programação Radar FM",
@@ -87,11 +88,6 @@ const STATE_NAME_TO_UF = {
   "roraima": "RR", "santa catarina": "SC", "são paulo": "SP", "sao paulo": "SP",
   "sergipe": "SE", "tocantins": "TO"
 };
-
-let heroSlideTimerId = null;
-let heroProgressRafId = null;
-let heroSlideStartMs = 0;
-let heroSlideDurationMs = DEFAULT_SLIDE_SECONDS * 1000;
 
 function parseValidityTimestamp(rawVal, isEndDate = false) {
   if (rawVal === null || rawVal === undefined || rawVal === "") return null;
@@ -172,29 +168,102 @@ function getActiveItems(list) {
   return (Array.isArray(list) ? list : []).filter(item => isItemActiveForSite(item, nowMs));
 }
 
+function getBannerDurationSeconds(banner) {
+  const raw =
+    banner?.durationSeconds ??
+    banner?.slideDurationSeconds ??
+    banner?.durationSec ??
+    banner?.duration ??
+    banner?.seconds ??
+    banner?.tempoSegundos ??
+    banner?.tempo;
+  const num = Number(String(raw ?? "").replace(",", "."));
+  if (Number.isFinite(num) && num >= 2 && num <= 120) {
+    return num;
+  }
+  return DEFAULT_BANNER_SECONDS;
+}
+
+function isSportArticleItem(item) {
+  if (!item) return false;
+  const sec = String(item.section || "").toLowerCase().trim();
+  const badge = String(item.badge || "").toLowerCase().trim();
+  const tagsStr = Array.isArray(item.tags) ? item.tags.join(" ").toLowerCase() : "";
+  const combined = `${badge} ${tagsStr}`;
+
+  if (item.isRss && sec === "institucional") {
+    return true;
+  }
+
+  return combined.includes("esporte") || combined.includes("futebol") || combined.includes("esportivo");
+}
+
+function buildSpotlightRssSlides() {
+  const bucket = Math.floor(Date.now() / AUTO_SPOTLIGHT_REFRESH_MS);
+  state.spotlightRotationBucket = bucket;
+
+  const musicPool = [
+    ...(state.rssMusicNews || []),
+    ...(state.news || []).filter(n => n && n.section === "musica")
+  ]
+    .filter(item => item && item.title)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const sportPool = [
+    ...(state.rssSportNews || []),
+    ...(state.news || []).filter(n => n && n.section === "institucional" && isSportArticleItem(n))
+  ]
+    .filter(item => item && item.title)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  const slides = [];
+
+  if (musicPool.length) {
+    const candidates = musicPool.slice(0, Math.min(6, musicPool.length));
+    const chosenMusic = candidates[bucket % candidates.length];
+    slides.push({
+      id: `spotlight-music-${chosenMusic.id}`,
+      tag: "MUNDO DA MÚSICA",
+      title: chosenMusic.title,
+      image: chosenMusic.image,
+      buttonText: "VER NOTÍCIA",
+      buttonLink: `?noticia=${encodeURIComponent(chosenMusic.id)}`,
+      articleId: chosenMusic.id,
+      durationSeconds: DEFAULT_BANNER_SECONDS,
+      isAutoSpotlight: true,
+      order: 998
+    });
+  }
+
+  if (sportPool.length) {
+    const candidates = sportPool.slice(0, Math.min(6, sportPool.length));
+    const chosenSport = candidates[bucket % candidates.length];
+    slides.push({
+      id: `spotlight-sport-${chosenSport.id}`,
+      tag: "ESPORTES",
+      title: chosenSport.title,
+      image: chosenSport.image,
+      buttonText: "VER NOTÍCIA",
+      buttonLink: `?noticia=${encodeURIComponent(chosenSport.id)}`,
+      articleId: chosenSport.id,
+      durationSeconds: DEFAULT_BANNER_SECONDS,
+      isAutoSpotlight: true,
+      order: 999
+    });
+  }
+
+  return slides;
+}
+
 function getBannerList() {
   const rawList = Array.isArray(state.banners) && state.banners.length
     ? getActiveItems(state.banners)
     : getActiveItems(FALLBACK_CONTENT.banners || []);
-  return [...rawList]
+  const manualBanners = [...rawList]
     .filter(b => b && (b.image || b.title))
     .sort((a, b) => (a.order || 0) - (b.order || 0));
-}
-
-function getSlideDurationSeconds(banner) {
-  if (!banner || typeof banner !== "object") return DEFAULT_SLIDE_SECONDS;
-  const raw =
-    banner.durationSeconds ??
-    banner.slideDuration ??
-    banner.duration ??
-    banner.tempoSegundos ??
-    banner.seconds ??
-    state.settings?.bannerDurationSeconds ??
-    DEFAULT_SLIDE_SECONDS;
-
-  const num = Number(raw);
-  if (!Number.isFinite(num) || num <= 0) return DEFAULT_SLIDE_SECONDS;
-  return num > 300 ? Math.max(2, Math.round(num / 1000)) : Math.max(2, Math.min(120, num));
+  const autoSlides = buildSpotlightRssSlides();
+  return [...manualBanners, ...autoSlides];
 }
 
 function normalizeUf(rawState = "", isoCode = "") {
@@ -251,20 +320,6 @@ function applyLocationToDom(loc) {
   if (stateEl && loc.uf) stateEl.textContent = loc.uf;
   if (cityEl && loc.city) cityEl.textContent = loc.city.toUpperCase();
   if (miniBarCityEl && loc.city) miniBarCityEl.textContent = loc.city.toUpperCase();
-}
-
-function isSportArticleItem(item) {
-  if (!item) return false;
-  const sec = String(item.section || "").toLowerCase().trim();
-  const badge = String(item.badge || "").toLowerCase().trim();
-  const tagsStr = Array.isArray(item.tags) ? item.tags.join(" ").toLowerCase() : "";
-  const combined = `${badge} ${tagsStr}`;
-
-  if (item.isRss && sec === "institucional") {
-    return true;
-  }
-
-  return combined.includes("esporte") || combined.includes("futebol") || combined.includes("esportivo");
 }
 
 function getCategoryTheme(item, labelOverride = "") {
@@ -347,6 +402,10 @@ let lastRdsString = "";
 let presenceIntervalId = null;
 let activeTimeSeconds = 0;
 let lastActiveTick = Date.now();
+let bannerTimerId = null;
+let bannerRafId = null;
+let bannerSlideStartMs = 0;
+let bannerSlideDurationMs = DEFAULT_BANNER_SECONDS * 1000;
 
 function guessArtworkMimeType(url) {
   const clean = String(url || "").toLowerCase().split("?")[0];
@@ -1097,148 +1156,89 @@ function isCleanBanner(banner) {
   );
 }
 
-function getLatestMusicAndSportHighlights(forceRefresh = false) {
-  const now = Date.now();
-  if (!forceRefresh) {
-    try {
-      const rawSaved = localStorage.getItem(HERO_AUTO_RSS_CACHE_KEY);
-      if (rawSaved) {
-        const parsed = JSON.parse(rawSaved);
-        if (parsed && parsed.updatedAt && (now - Number(parsed.updatedAt)) < HERO_AUTO_REFRESH_MS) {
-          return Array.isArray(parsed.items) ? parsed.items : [];
-        }
+function clearBannerTimers() {
+  if (bannerTimerId) {
+    clearTimeout(bannerTimerId);
+    bannerTimerId = null;
+  }
+  if (bannerRafId) {
+    cancelAnimationFrame(bannerRafId);
+    bannerRafId = null;
+  }
+}
+
+function syncBannerProgressBar(totalSlides, activeIdx, durationMs) {
+  const heroSection = document.querySelector(".hero-section");
+  if (!heroSection || totalSlides <= 0) return;
+
+  let track = heroSection.querySelector(".hero-progress-track");
+  if (totalSlides <= 1) {
+    if (track) track.remove();
+    return;
+  }
+
+  if (!track) {
+    track = document.createElement("div");
+    track.className = "hero-progress-track";
+    track.setAttribute("role", "tablist");
+    track.setAttribute("aria-label", "Progresso dos destaques");
+    heroSection.appendChild(track);
+  }
+
+  if (track.children.length !== totalSlides) {
+    track.innerHTML = Array.from({ length: totalSlides }, (_, idx) => `
+      <button type="button" class="hero-progress-seg" data-banner-index="${idx}" aria-label="Ir para destaque ${idx + 1}">
+        <span class="hero-progress-fill"></span>
+      </button>
+    `).join("");
+  }
+
+  const segs = Array.from(track.querySelectorAll(".hero-progress-seg"));
+  segs.forEach((seg, idx) => {
+    const fill = seg.querySelector(".hero-progress-fill");
+    seg.classList.toggle("is-done", idx < activeIdx);
+    seg.classList.toggle("is-active", idx === activeIdx);
+    if (fill) {
+      if (idx < activeIdx) {
+        fill.style.width = "100%";
+      } else if (idx > activeIdx) {
+        fill.style.width = "0%";
+      } else {
+        fill.style.width = "0%";
       }
-    } catch (e) {}
-  }
-
-  const musicPool = [
-    ...(Array.isArray(state.rssMusicNews) ? state.rssMusicNews : []),
-    ...(Array.isArray(state.news) ? state.news.filter(n => n && n.section === "musica") : [])
-  ]
-    .filter(n => n && n.title)
-    .sort((a, b) => (b.createdAt || b.publishedAt || 0) - (a.createdAt || a.publishedAt || 0));
-
-  const sportPool = [
-    ...(Array.isArray(state.rssSportNews) ? state.rssSportNews : []),
-    ...(Array.isArray(state.news) ? state.news.filter(n => n && (n.section === "institucional" || isSportArticleItem(n))) : [])
-  ]
-    .filter(n => n && n.title)
-    .sort((a, b) => (b.createdAt || b.publishedAt || 0) - (a.createdAt || a.publishedAt || 0));
-
-  const latestMusic = musicPool[0];
-  const latestSport = sportPool[0];
-  const generated = [];
-
-  if (latestMusic) {
-    generated.push({
-      id: `auto-hero-music-${latestMusic.id}`,
-      tag: "MUNDO DA MÚSICA",
-      title: latestMusic.title,
-      buttonText: "VER NOTÍCIA",
-      buttonLink: getArticleHref(latestMusic),
-      articleId: latestMusic.id,
-      image: getSafeImageUrl(latestMusic.image),
-      durationSeconds: DEFAULT_SLIDE_SECONDS,
-      order: 9991,
-      _isAutoNews: true
-    });
-  }
-
-  if (latestSport) {
-    generated.push({
-      id: `auto-hero-sport-${latestSport.id}`,
-      tag: "ESPORTES NO RADAR",
-      title: latestSport.title,
-      buttonText: "VER NOTÍCIA",
-      buttonLink: getArticleHref(latestSport),
-      articleId: latestSport.id,
-      image: getSafeImageUrl(latestSport.image),
-      durationSeconds: DEFAULT_SLIDE_SECONDS,
-      order: 9992,
-      _isAutoNews: true
-    });
-  }
-
-  if (generated.length) {
-    try {
-      localStorage.setItem(HERO_AUTO_RSS_CACHE_KEY, JSON.stringify({
-        updatedAt: now,
-        items: generated
-      }));
-    } catch (e) {}
-  }
-
-  return generated;
-}
-
-function getCombinedHeroSlides(forceRefreshAuto = false) {
-  const manualList = getBannerList();
-  const autoList = getLatestMusicAndSportHighlights(forceRefreshAuto);
-  return [...manualList, ...autoList];
-}
-
-function stopHeroSlideCycle() {
-  if (heroSlideTimerId) {
-    clearTimeout(heroSlideTimerId);
-    heroSlideTimerId = null;
-  }
-  if (heroProgressRafId) {
-    cancelAnimationFrame(heroProgressRafId);
-    heroProgressRafId = null;
-  }
-}
-
-function updateHeroProgressBars() {
-  const container = document.getElementById("heroSlides");
-  if (!container) return;
-
-  const segments = container.querySelectorAll("[data-hero-seg-index]");
-  if (!segments.length) return;
-
-  const elapsed = Math.max(0, Date.now() - heroSlideStartMs);
-  const currentPct = Math.max(0, Math.min(100, (elapsed / Math.max(1, heroSlideDurationMs)) * 100));
-
-  segments.forEach(seg => {
-    const idx = Number(seg.getAttribute("data-hero-seg-index"));
-    const fill = seg.querySelector("[data-hero-seg-fill]");
-    if (!fill) return;
-
-    if (idx < state.currentBanner) {
-      seg.classList.add("is-done");
-      seg.classList.remove("is-active");
-      fill.style.width = "100%";
-    } else if (idx === state.currentBanner) {
-      seg.classList.add("is-active");
-      seg.classList.remove("is-done");
-      fill.style.width = `${currentPct}%`;
-    } else {
-      seg.classList.remove("is-active", "is-done");
-      fill.style.width = "0%";
     }
   });
 
-  if (currentPct < 100 && heroSlideTimerId) {
-    heroProgressRafId = requestAnimationFrame(updateHeroProgressBars);
-  }
+  bannerSlideStartMs = performance.now();
+  bannerSlideDurationMs = Math.max(2000, durationMs);
+
+  const tick = now => {
+    const activeSeg = segs[activeIdx];
+    const activeFill = activeSeg ? activeSeg.querySelector(".hero-progress-fill") : null;
+    if (!activeFill) return;
+    const elapsed = now - bannerSlideStartMs;
+    const pct = Math.max(0, Math.min(100, (elapsed / bannerSlideDurationMs) * 100));
+    activeFill.style.width = `${pct}%`;
+    if (elapsed < bannerSlideDurationMs) {
+      bannerRafId = requestAnimationFrame(tick);
+    }
+  };
+
+  bannerRafId = requestAnimationFrame(tick);
 }
 
-function scheduleHeroSlideCycle(slides) {
-  stopHeroSlideCycle();
-  if (!Array.isArray(slides) || slides.length <= 1) return;
-
-  const activeSlide = slides[state.currentBanner] || slides[0];
-  const seconds = getSlideDurationSeconds(activeSlide);
-  heroSlideDurationMs = seconds * 1000;
-  heroSlideStartMs = Date.now();
-
-  updateHeroProgressBars();
-
-  heroSlideTimerId = setTimeout(() => {
+function scheduleNextBannerSlide(list) {
+  clearBannerTimers();
+  if (!Array.isArray(list) || list.length <= 1) return;
+  const current = list[state.currentBanner] || list[0];
+  const durationMs = getBannerDurationSeconds(current) * 1000;
+  syncBannerProgressBar(list.length, state.currentBanner, durationMs);
+  bannerTimerId = setTimeout(() => {
     stepBanner(1);
-  }, heroSlideDurationMs);
+  }, durationMs);
 }
 
-function renderBanners(forceRefreshAuto = false) {
+function renderBanners() {
   try {
     const heroSection = document.querySelector(".hero-section");
     const container = document.getElementById("heroSlides");
@@ -1247,10 +1247,10 @@ function renderBanners(forceRefreshAuto = false) {
     const staleFixed = document.getElementById("heroFixedControls");
     if (staleFixed) staleFixed.remove();
 
-    const list = getCombinedHeroSlides(forceRefreshAuto);
+    const list = getBannerList();
 
     if (!list.length) {
-      stopHeroSlideCycle();
+      clearBannerTimers();
       container.innerHTML = "";
       if (heroSection) heroSection.style.display = "none";
       return;
@@ -1259,6 +1259,8 @@ function renderBanners(forceRefreshAuto = false) {
     if (heroSection) heroSection.style.display = "";
     if (state.currentBanner >= list.length) state.currentBanner = 0;
 
+    state.bannerAnimSeq += 1;
+    const animKey = state.bannerAnimSeq;
     const showArrows = list.length > 1;
     const arrowsHtml = showArrows ? `
       <button type="button" class="hero-arrow" data-banner-step="-1" aria-label="Slide anterior">
@@ -1269,50 +1271,23 @@ function renderBanners(forceRefreshAuto = false) {
       </button>
     ` : "";
 
-    const progressSegmentsHtml = showArrows ? `
-      <div class="hero-progress-track" aria-label="Progresso dos destaques">
-        ${list.map((b, i) => {
-          const secs = getSlideDurationSeconds(b);
-          return `
-            <button
-              type="button"
-              class="hero-progress-seg ${i === state.currentBanner ? "is-active" : ""} ${i < state.currentBanner ? "is-done" : ""}"
-              data-hero-seg-index="${i}"
-              data-hero-goto="${i}"
-              title="${b.title || `Slide ${i + 1}`} (${secs}s)"
-              aria-label="Ir para destaque ${i + 1}"
-            >
-              <span class="hero-progress-fill" data-hero-seg-fill></span>
-            </button>
-          `;
-        }).join("")}
-      </div>
-    ` : "";
-
     container.innerHTML = list.map((b, idx) => {
       const cleanMode = isCleanBanner(b);
       const isActive = idx === state.currentBanner;
-      const secs = getSlideDurationSeconds(b);
-      const badgeColor = b.tag && String(b.tag).toLowerCase().includes("esporte")
-        ? CATEGORY_COLORS.esporte.main
-        : (b.tag && (String(b.tag).toLowerCase().includes("música") || String(b.tag).toLowerCase().includes("musica"))
-          ? CATEGORY_COLORS.musica.main
-          : "");
-
+      const articleAttr = b.articleId ? `data-article-id="${String(b.articleId).replace(/"/g, "&quot;")}"` : "";
       return `
-        <div class="hero-slide ${isActive ? "active" : ""} ${cleanMode ? "hero-slide--clean" : ""}" data-slide-duration="${secs}">
+        <div class="hero-slide ${isActive ? "active is-entering" : ""} ${cleanMode ? "hero-slide--clean" : ""}" data-anim-seq="${isActive ? animKey : 0}">
           <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
           ${cleanMode ? "" : `
             <div class="hero-overlay"></div>
             <div class="container">
               <div class="hero-content">
-                <span class="hero-tag" ${badgeColor ? `style="background:${badgeColor};color:#ffffff"` : ""}>${b.tag || "DESTAQUE"}</span>
+                <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
                 <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
                 <div class="hero-actions">
-                  <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
+                  <a href="${b.buttonLink || "#promocoes"}" ${articleAttr} class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
                   ${arrowsHtml}
                 </div>
-                ${progressSegmentsHtml}
               </div>
             </div>
           `}
@@ -1320,23 +1295,24 @@ function renderBanners(forceRefreshAuto = false) {
       `;
     }).join("");
 
-    scheduleHeroSlideCycle(list);
+    scheduleNextBannerSlide(list);
   } catch (e) {}
 }
 
+function goToBanner(targetIdx) {
+  const list = getBannerList();
+  const total = list.length;
+  if (!total) return;
+  state.currentBanner = ((targetIdx % total) + total) % total;
+  renderBanners();
+}
+
 function stepBanner(dir) {
-  const list = getCombinedHeroSlides(false);
+  const list = getBannerList();
   const total = list.length;
   if (!total) return;
   state.currentBanner = (state.currentBanner + dir + total) % total;
-  renderBanners(false);
-}
-
-function goToBanner(index) {
-  const list = getCombinedHeroSlides(false);
-  if (!list.length) return;
-  state.currentBanner = Math.max(0, Math.min(list.length - 1, Number(index) || 0));
-  renderBanners(false);
+  renderBanners();
 }
 
 function renderPromos() {
@@ -1638,6 +1614,7 @@ async function fetchMusicRssNews() {
   if (state.settings.enableMusicRssNews === false) {
     state.rssMusicNews = [];
     renderNewsSections();
+    renderBanners();
     return;
   }
 
@@ -1660,7 +1637,7 @@ async function fetchMusicRssNews() {
   state.musicPage = 0;
   state.musicSlideDir = 0;
   renderNewsSections();
-  renderBanners(false);
+  renderBanners();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
@@ -1668,6 +1645,7 @@ async function fetchSportRssNews() {
   if (state.settings.enableSportRssNews === false) {
     state.rssSportNews = [];
     renderNewsSections();
+    renderBanners();
     return;
   }
 
@@ -1690,7 +1668,7 @@ async function fetchSportRssNews() {
   state.sportPage = 0;
   state.sportSlideDir = 0;
   renderNewsSections();
-  renderBanners(false);
+  renderBanners();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
@@ -2682,12 +2660,12 @@ function bindFirestoreRealtime() {
   );
 
   const collections = [
-    ["banners", "banners", () => renderBanners(false)],
+    ["banners", "banners", () => renderBanners()],
     ["promos", "promos", () => renderPromos()],
     ["artists", "artists", () => renderArtists()],
     ["news", "news", () => {
       renderNewsSections();
-      renderBanners(false);
+      renderBanners();
       if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
     }],
     ["topHits", "topHits", () => renderTopHits()],
@@ -2746,7 +2724,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initLockScreenMediaSessionHandlers();
   applySettingsToDom();
-  renderBanners(false);
+  renderBanners();
   renderPromos();
   renderArtists();
   renderNewsSections();
@@ -2781,11 +2759,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("click", event => {
-    const gotoBtn = event.target.closest("[data-hero-goto]");
-    if (gotoBtn) {
+    const progressSeg = event.target.closest(".hero-progress-seg[data-banner-index]");
+    if (progressSeg) {
       event.preventDefault();
       event.stopPropagation();
-      goToBanner(Number(gotoBtn.getAttribute("data-hero-goto") || 0));
+      const idx = Number(progressSeg.getAttribute("data-banner-index") || 0);
+      goToBanner(idx);
       return;
     }
 
@@ -2802,7 +2781,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!link) return;
     const rawHref = link.getAttribute("href") || "";
 
-    const artId = extractArticleIdFromHref(rawHref);
+    const explicitArticleId = link.getAttribute("data-article-id");
+    const artId = explicitArticleId || extractArticleIdFromHref(rawHref);
     if (artId) {
       event.preventDefault();
       closeModal("searchModal");
@@ -2846,17 +2826,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setInterval(() => renderSchedule(true), 60000);
   setInterval(() => {
-    renderBanners(false);
+    const nextBucket = Math.floor(Date.now() / AUTO_SPOTLIGHT_REFRESH_MS);
+    const bucketChanged = nextBucket !== state.spotlightRotationBucket;
+    renderBanners();
     renderPromos();
+    if (bucketChanged) {
+      fetchRssNews();
+      fetchMusicRssNews();
+      fetchSportRssNews();
+    }
   }, 60000);
   setInterval(() => {
     fetchRssNews();
     fetchMusicRssNews();
     fetchSportRssNews();
   }, 600000);
-  setInterval(() => {
-    renderBanners(true);
-  }, HERO_AUTO_REFRESH_MS);
 
   window.addEventListener("resize", handleViewportScrollAndResize);
   window.addEventListener("scroll", handleViewportScrollAndResize, { passive: true });
