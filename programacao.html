@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Programação Completa — Radar FM 87.9</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="programacao.css" />
+</head>
+<body>
+  <header class="prog-header">
+    <div class="prog-container prog-header-inner">
+      <a href="index.html" class="prog-brand">
+        <span class="prog-brand-title">RADAR FM 87.9</span>
+        <span class="prog-brand-sub">Muriaé • MG</span>
+      </a>
+
+      <nav class="prog-nav">
+        <a href="index.html">Início</a>
+        <a href="#destaque-ao-vivo" class="active">Programação</a>
+        <a href="#locutores-grade">Locutores</a>
+      </nav>
+
+      <div class="prog-header-actions">
+        <button type="button" id="btnContrast" class="prog-chip-btn" title="Alternar contraste">Contraste</button>
+        <a href="index.html" class="prog-back-btn">Voltar ao Portal</a>
+      </div>
+    </div>
+  </header>
+
+  <section id="destaque-ao-vivo" class="live-spotlight">
+    <div class="prog-container live-spotlight-grid">
+      <div class="host-ring-card">
+        <div class="host-ring-frame" id="spotlightRing">
+          <img id="spotlightPhoto" src="" alt="Apresentador no ar" />
+        </div>
+        <div id="spotlightLivePill" class="spotlight-pill">NO AR AGORA</div>
+      </div>
+
+      <div class="spotlight-info">
+        <span id="spotlightSlot" class="spotlight-slot">06h00 às 09h00</span>
+        <h1 id="spotlightShowTitle" class="spotlight-title">Acorda Muriaé</h1>
+        <p id="spotlightHostName" class="spotlight-host">com Samuel</p>
+        <p id="spotlightDesc" class="spotlight-desc">
+          As primeiras notícias do dia, trânsito, previsão do tempo, participação dos ouvintes e os hits que embalam a manhã.
+        </p>
+
+        <div class="spotlight-actions">
+          <button type="button" id="btnSpotlightPlay" class="btn-primary-live">
+            <span id="btnSpotlightPlayLabel">Ouvir Rádio ao Vivo</span>
+          </button>
+          <a href="#grade-semanal" class="btn-secondary-ghost">Ver Grade Completa</a>
+        </div>
+
+        <div class="integrated-player-box">
+          <div class="player-top-row">
+            <div class="player-station-meta">
+              <span class="player-live-dot"></span>
+              <strong>RADAR 87.9</strong>
+              <span id="playerStatusText">Pronto para tocar</span>
+            </div>
+
+            <div class="player-votes">
+              <button type="button" id="btnDislike" class="vote-pill dislike" aria-label="Não curti">👎</button>
+              <button type="button" id="btnLike" class="vote-pill like" aria-label="Curti">👍</button>
+            </div>
+          </div>
+
+          <div class="player-track-row">
+            <img id="playerCover" src="https://placehold.co/96x96/0524a2/ffffff?text=87.9" alt="Capa da música" class="player-cover" />
+            <div class="player-track-texts">
+              <small id="playerArtist">RADAR FM 87.9</small>
+              <strong id="playerTrack">Ao vivo de Muriaé</strong>
+            </div>
+            <div class="player-vol-box">
+              <label for="playerVolume" class="sr-only">Volume</label>
+              <input id="playerVolume" type="range" min="0" max="1" step="0.05" value="0.85" />
+            </div>
+          </div>
+
+          <audio id="radarAudio" preload="none"></audio>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="grade-semanal" class="prog-main">
+    <div class="prog-container schedule-layout">
+      <div class="schedule-column">
+        <div class="schedule-toolbar">
+          <div>
+            <h2>Programação</h2>
+            <p id="selectedDayLabel">Segunda-feira • Grade ao vivo</p>
+          </div>
+          <div class="station-tag">MG • 87.9 FM - MURIAÉ</div>
+        </div>
+
+        <div id="dayTabs" class="day-tabs" role="tablist" aria-label="Dias da semana">
+          <button type="button" class="day-tab active" data-day="seg">SEG</button>
+          <button type="button" class="day-tab" data-day="ter">TER</button>
+          <button type="button" class="day-tab" data-day="qua">QUA</button>
+          <button type="button" class="day-tab" data-day="qui">QUI</button>
+          <button type="button" class="day-tab" data-day="sex">SEX</button>
+          <button type="button" class="day-tab" data-day="sab">SÁB</button>
+          <button type="button" class="day-tab" data-day="dom">DOM</button>
+        </div>
+
+        <div id="scheduleList" class="schedule-list"></div>
+      </div>
+
+      <aside id="locutores-grade" class="hosts-sidebar">
+        <div class="hosts-card">
+          <div class="hosts-card-header">
+            <h3>Locutores</h3>
+            <span>Radar FM 87.9 • Muriaé</span>
+          </div>
+          <div id="hostsGrid" class="hosts-grid"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="programacao.js"></script>
+</body>
+</html>
