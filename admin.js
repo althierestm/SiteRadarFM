@@ -1,6 +1,8 @@
 firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
+let presenceTimerId = null;
+
 const adminState = {
   tab: "overview",
   settings: { ...RADAR_CONFIG.defaultSettings },
@@ -20,6 +22,15 @@ const adminState = {
   onlineCount: 0,
   uploadTargetInputId: null
 };
+
+function escapeAttr(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 function getBrasiliaDateKey(dateObj = new Date()) {
   const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
@@ -85,8 +96,10 @@ function getValidityBadgeHtml(item, nowMs = Date.now()) {
   if (item.hidden === true || item.visible === false || item.active === false) {
     return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Oculto</span>`;
   }
-  const startMs = toDatetimeLocalValue(item.startsAt || item.startAt) ? parseDatetimeLocalToMs(toDatetimeLocalValue(item.startsAt || item.startAt)) : null;
-  const endMs = toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt) ? parseDatetimeLocalToMs(toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt)) : null;
+  const startLocal = toDatetimeLocalValue(item.startsAt || item.startAt);
+  const endLocal = toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt);
+  const startMs = startLocal ? parseDatetimeLocalToMs(startLocal) : null;
+  const endMs = endLocal ? parseDatetimeLocalToMs(endLocal) : null;
 
   if (startMs && nowMs < startMs) {
     return `<span class="badge-pill" style="background:#fef3c7;color:#92400e">Agendado (${formatDateTimeBr(startMs)})</span>`;
@@ -101,9 +114,13 @@ function getValidityBadgeHtml(item, nowMs = Date.now()) {
 }
 
 async function toggleItemHidden(col, id, currentHidden) {
-  const nextHidden = !Boolean(currentHidden);
-  await db.collection(col).doc(id).update({ hidden: nextHidden });
-  notify(nextHidden ? "Item ocultado do site." : "Item visível novamente no site.");
+  try {
+    const nextHidden = !Boolean(currentHidden);
+    await db.collection(col).doc(id).update({ hidden: nextHidden });
+    notify(nextHidden ? "Item ocultado do site." : "Item visível novamente no site.");
+  } catch (err) {
+    notify("Erro ao alterar visibilidade.");
+  }
 }
 
 function getLast7DaysKeys() {
@@ -138,13 +155,15 @@ function formatSecondsDuration(sec) {
 
 function notify(msg) {
   const el = document.getElementById("adminToast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.add("show");
   setTimeout(() => el.classList.remove("show"), 3200);
 }
 
 function closeEditorModal() {
-  document.getElementById("editorModalBg").classList.remove("open");
+  const modal = document.getElementById("editorModalBg");
+  if (modal) modal.classList.remove("open");
 }
 
 function triggerImageUpload(targetInputId) {
@@ -153,40 +172,16 @@ function triggerImageUpload(targetInputId) {
     return;
   }
   adminState.uploadTargetInputId = targetInputId;
-  document.getElementById("hiddenImagePicker").click();
+  const picker = document.getElementById("hiddenImagePicker");
+  if (picker) picker.click();
 }
-
-document.getElementById("hiddenImagePicker").addEventListener("change", async e => {
-  const file = e.target.files[0];
-  if (!file || !adminState.uploadTargetInputId) return;
-  notify("Enviando imagem...");
-  const formData = new FormData();
-  formData.append("image", file);
-  try {
-    const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(adminState.settings.imgbbApiKey)}`, {
-      method: "POST",
-      body: formData
-    });
-    const data = await res.json();
-    if (data.success && data.data && data.data.url) {
-      document.getElementById(adminState.uploadTargetInputId).value = data.data.url;
-      document.getElementById(adminState.uploadTargetInputId).dispatchEvent(new Event("input", { bubbles: true }));
-      notify("Imagem enviada com sucesso.");
-    } else {
-      notify("Falha ao enviar imagem. Verifique sua chave ImgBB.");
-    }
-  } catch (err) {
-    notify("Erro de conexão ao enviar imagem.");
-  }
-  e.target.value = "";
-});
 
 function imageInputBlock(id, label, value = "") {
   return `
     <div class="field-group">
       <label>${label}</label>
       <div class="upload-row">
-        <input type="text" class="field-input" id="${id}" value="${value}" placeholder="https://..." required>
+        <input type="text" class="field-input" id="${id}" value="${escapeAttr(value)}" placeholder="https://..." required>
         <button type="button" class="btn-secondary" onclick="triggerImageUpload('${id}')">Enviar Foto</button>
       </div>
     </div>
@@ -201,11 +196,11 @@ function validityFieldsHtml(item = null) {
     <div class="form-grid-2">
       <div class="field-group">
         <label>Início da Vigência (opcional)</label>
-        <input type="datetime-local" class="field-input" id="f_startsAt" value="${startVal}">
+        <input type="datetime-local" class="field-input" id="f_startsAt" value="${escapeAttr(startVal)}">
       </div>
       <div class="field-group">
         <label>Fim da Vigência / Expiração (opcional)</label>
-        <input type="datetime-local" class="field-input" id="f_expiresAt" value="${endVal}">
+        <input type="datetime-local" class="field-input" id="f_expiresAt" value="${escapeAttr(endVal)}">
       </div>
     </div>
     <div class="field-group" style="display:flex;align-items:center;gap:8px">
@@ -213,6 +208,14 @@ function validityFieldsHtml(item = null) {
       <label for="f_hidden" style="margin:0">Ocultar este item do site</label>
     </div>
   `;
+}
+
+function readValidityPayload() {
+  return {
+    startsAt: parseDatetimeLocalToMs(document.getElementById("f_startsAt")?.value),
+    expiresAt: parseDatetimeLocalToMs(document.getElementById("f_expiresAt")?.value),
+    hidden: Boolean(document.getElementById("f_hidden")?.checked)
+  };
 }
 
 function buildArticlePhotoRowsHtml(photos = []) {
@@ -235,17 +238,17 @@ function buildArticlePhotoRowsHtml(photos = []) {
           </div>
         </div>
         <div class="upload-row" style="margin-bottom:8px">
-          <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${p.url || ""}" placeholder="URL da foto no meio da matéria (https://...)">
+          <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${escapeAttr(p.url || "")}" placeholder="URL da foto no meio da matéria (https://...)">
           <button type="button" class="btn-secondary" onclick="triggerImageUpload('${inputId}')">Enviar Foto</button>
         </div>
         <div class="form-grid-2">
           <div class="field-group" style="margin-bottom:0">
             <label>Legenda da Foto (opcional)</label>
-            <input type="text" class="field-input mid-photo-cap" id="${capId}" data-idx="${idx}" value="${p.caption || ""}" placeholder="Ex.: Público no evento em Muriaé">
+            <input type="text" class="field-input mid-photo-cap" id="${capId}" data-idx="${idx}" value="${escapeAttr(p.caption || "")}" placeholder="Ex.: Público no evento em Muriaé">
           </div>
           <div class="field-group" style="margin-bottom:0">
             <label>Posição após o parágrafo</label>
-            <input type="number" min="1" class="field-input mid-photo-pos" id="${posId}" data-idx="${idx}" value="${p.afterParagraph || (idx + 1) * 2}">
+            <input type="number" min="1" class="field-input mid-photo-pos" id="${posId}" data-idx="${idx}" value="${escapeAttr(p.afterParagraph || (idx + 1) * 2)}">
           </div>
         </div>
       </div>
@@ -319,24 +322,32 @@ async function saveNewsTagsToDb(tagsList) {
 
 async function seedDefaultData() {
   if (!confirm("Deseja gravar todos os conteúdos iniciais padrão no banco de dados Firebase?")) return;
-  notify("Sincronizando dados iniciais...");
-  await db.collection("site_data").doc("settings").set(RADAR_CONFIG.defaultSettings, { merge: true });
-  await db.collection("site_data").doc("launch").set(DEFAULT_CONTENT.launch, { merge: true });
+  try {
+    notify("Sincronizando dados iniciais...");
+    await db.collection("site_data").doc("settings").set(RADAR_CONFIG.defaultSettings, { merge: true });
+    await db.collection("site_data").doc("launch").set(DEFAULT_CONTENT.launch, { merge: true });
 
-  const collections = ["banners", "promos", "artists", "news", "topHits", "schedule", "feed"];
-  for (const col of collections) {
-    for (const item of DEFAULT_CONTENT[col]) {
-      const { id, ...payload } = item;
-      await db.collection(col).doc(id).set(payload, { merge: true });
+    const collections = ["banners", "promos", "artists", "news", "topHits", "schedule", "feed"];
+    for (const col of collections) {
+      for (const item of DEFAULT_CONTENT[col]) {
+        const { id, ...payload } = item;
+        await db.collection(col).doc(id).set(payload, { merge: true });
+      }
     }
+    notify("Conteúdo inicial gravado com sucesso.");
+  } catch (err) {
+    notify("Erro ao sincronizar dados iniciais.");
   }
-  notify("Conteúdo inicial gravado com sucesso.");
 }
 
 async function deleteDoc(col, id) {
   if (!confirm("Confirma a exclusão permanente deste item?")) return;
-  await db.collection(col).doc(id).delete();
-  notify("Item removido.");
+  try {
+    await db.collection(col).doc(id).delete();
+    notify("Item removido.");
+  } catch (err) {
+    notify("Erro ao excluir item.");
+  }
 }
 
 function getAggregatedTrackVotes() {
@@ -368,11 +379,15 @@ function getAggregatedTrackVotes() {
 
 async function deleteAggregatedTrackVote(docIdsCsv) {
   if (!confirm("Deseja zerar/remover o registro de votos desta música?")) return;
-  const ids = (docIdsCsv || "").split(",").filter(Boolean);
-  for (const id of ids) {
-    await db.collection("track_votes").doc(id).delete();
+  try {
+    const ids = (docIdsCsv || "").split(",").filter(Boolean);
+    for (const id of ids) {
+      await db.collection("track_votes").doc(id).delete();
+    }
+    notify("Votos da música removidos.");
+  } catch (err) {
+    notify("Erro ao remover votos.");
   }
-  notify("Votos da música removidos.");
 }
 
 function renderVisitsChartHtml() {
@@ -435,62 +450,66 @@ function openCollectionModal(col, item = null) {
   if (col === "banners") {
     titleEl.textContent = isEdit ? "Editar Banner Principal" : "Novo Banner Principal";
     form.innerHTML = `
-      <div class="field-group"><label>Etiqueta Superior</label><input class="field-input" id="f_tag" value="${item?.tag || "PROMOÇÃO"}" required></div>
-      <div class="field-group"><label>Título Principal</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
+      <div class="field-group"><label>Etiqueta Superior</label><input class="field-input" id="f_tag" value="${escapeAttr(item?.tag || "PROMOÇÃO")}" required></div>
+      <div class="field-group"><label>Título Principal</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
       <div class="form-grid-2">
-        <div class="field-group"><label>Texto do Botão</label><input class="field-input" id="f_btn" value="${item?.buttonText || "VER PROMOÇÃO"}" required></div>
-        <div class="field-group"><label>Link de Destino</label><input class="field-input" id="f_link" value="${item?.buttonLink || "#promocoes"}" required></div>
+        <div class="field-group"><label>Texto do Botão</label><input class="field-input" id="f_btn" value="${escapeAttr(item?.buttonText || "VER PROMOÇÃO")}" required></div>
+        <div class="field-group"><label>Link de Destino</label><input class="field-input" id="f_link" value="${escapeAttr(item?.buttonLink || "#promocoes")}" required></div>
       </div>
       ${imageInputBlock("f_img", "Imagem de Fundo (16:9)", item?.image || "")}
-      <div class="field-group"><label>Ordem de Exibição</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      <div class="field-group"><label>Ordem de Exibição</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
       ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Banner</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        tag: document.getElementById("f_tag").value,
-        title: document.getElementById("f_title").value,
-        buttonText: document.getElementById("f_btn").value,
-        buttonLink: document.getElementById("f_link").value,
-        image: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value),
-        startsAt: parseDatetimeLocalToMs(document.getElementById("f_startsAt").value),
-        expiresAt: parseDatetimeLocalToMs(document.getElementById("f_expiresAt").value),
-        hidden: document.getElementById("f_hidden").checked
-      };
-      isEdit ? await db.collection("banners").doc(item.id).update(payload) : await db.collection("banners").add(payload);
-      closeEditorModal();
-      notify("Banner salvo.");
+      try {
+        const payload = {
+          tag: document.getElementById("f_tag").value,
+          title: document.getElementById("f_title").value,
+          buttonText: document.getElementById("f_btn").value,
+          buttonLink: document.getElementById("f_link").value,
+          image: document.getElementById("f_img").value,
+          order: Number(document.getElementById("f_order").value),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("banners").doc(item.id).update(payload) : await db.collection("banners").add(payload);
+        closeEditorModal();
+        notify("Banner salvo.");
+      } catch (err) {
+        notify("Erro ao salvar banner.");
+      }
     };
   }
 
   if (col === "promos") {
     titleEl.textContent = isEdit ? "Editar Promoção" : "Nova Promoção";
     form.innerHTML = `
-      <div class="field-group"><label>Título da Promoção</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
-      <div class="field-group"><label>Descrição Breve</label><input class="field-input" id="f_sub" value="${item?.subtitle || ""}"></div>
-      <div class="field-group"><label>Link de Ação</label><input class="field-input" id="f_link" value="${item?.link || "#radar-maniacos"}" required></div>
+      <div class="field-group"><label>Título da Promoção</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
+      <div class="field-group"><label>Descrição Breve</label><input class="field-input" id="f_sub" value="${escapeAttr(item?.subtitle || "")}"></div>
+      <div class="field-group"><label>Link de Ação</label><input class="field-input" id="f_link" value="${escapeAttr(item?.link || "#radar-maniacos")}" required></div>
       ${imageInputBlock("f_img", "Banner da Promoção (16:9)", item?.image || "")}
-      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
       ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Promoção</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        title: document.getElementById("f_title").value,
-        subtitle: document.getElementById("f_sub").value,
-        link: document.getElementById("f_link").value,
-        image: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value),
-        startsAt: parseDatetimeLocalToMs(document.getElementById("f_startsAt").value),
-        expiresAt: parseDatetimeLocalToMs(document.getElementById("f_expiresAt").value),
-        hidden: document.getElementById("f_hidden").checked
-      };
-      isEdit ? await db.collection("promos").doc(item.id).update(payload) : await db.collection("promos").add(payload);
-      closeEditorModal();
-      notify("Promoção salva.");
+      try {
+        const payload = {
+          title: document.getElementById("f_title").value,
+          subtitle: document.getElementById("f_sub").value,
+          link: document.getElementById("f_link").value,
+          image: document.getElementById("f_img").value,
+          order: Number(document.getElementById("f_order").value),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("promos").doc(item.id).update(payload) : await db.collection("promos").add(payload);
+        closeEditorModal();
+        notify("Promoção salva.");
+      } catch (err) {
+        notify("Erro ao salvar promoção.");
+      }
     };
   }
 
@@ -531,8 +550,8 @@ function openCollectionModal(col, item = null) {
         <div id="f_selectedTagsBox" style="display:flex;flex-wrap:wrap;gap:8px;min-height:34px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#f8fafc"></div>
       </div>
 
-      <div class="field-group"><label>Manchete (Título)</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
-      <div class="field-group"><label>Subtítulo</label><input class="field-input" id="f_sub" value="${item?.subtitle || ""}"></div>
+      <div class="field-group"><label>Manchete (Título)</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
+      <div class="field-group"><label>Subtítulo</label><input class="field-input" id="f_sub" value="${escapeAttr(item?.subtitle || "")}"></div>
       ${imageInputBlock("f_img", "Foto de Capa", item?.image || "")}
 
       <div class="field-group">
@@ -562,18 +581,20 @@ function openCollectionModal(col, item = null) {
       <div class="form-grid-2">
         <div class="field-group">
           <label>Autor da Matéria (vazio = Redação Radar)</label>
-          <input class="field-input" id="f_author" value="${item?.author || ""}" placeholder="Redação Radar">
+          <input class="field-input" id="f_author" value="${escapeAttr(item?.author || "")}" placeholder="Redação Radar">
         </div>
         <div class="field-group">
           <label>Data Fixada de Publicação</label>
-          <input class="field-input" id="f_date" value="${fixedDateDefault}">
+          <input class="field-input" id="f_date" value="${escapeAttr(fixedDateDefault)}">
         </div>
       </div>
 
       <div class="field-group">
         <label>SEO / Meta Descrição para o Google (opcional)</label>
-        <input class="field-input" id="f_seo" value="${item?.seoDescription || ""}" maxlength="160" placeholder="Resumo direto para mecanismos de busca (até 160 caracteres)">
+        <input class="field-input" id="f_seo" value="${escapeAttr(item?.seoDescription || "")}" maxlength="160" placeholder="Resumo direto para mecanismos de busca (até 160 caracteres)">
       </div>
+
+      ${validityFieldsHtml(item)}
 
       <div class="field-group" style="display:flex;align-items:center;gap:8px">
         <input type="checkbox" id="f_feat" ${item?.featured ? "checked" : ""}>
@@ -627,13 +648,13 @@ function openCollectionModal(col, item = null) {
 
       const exactMatch = allKnown.find(tag => normalizeTagKey(tag) === qKey);
       let html = matches.map(tag => `
-        <button type="button" class="btn-secondary" data-pick-tag="${tag.replace(/"/g, "&quot;")}" style="padding:4px 10px;font-size:0.74rem">${tag}</button>
+        <button type="button" class="btn-secondary" data-pick-tag="${escapeAttr(tag)}" style="padding:4px 10px;font-size:0.74rem">${tag}</button>
       `).join("");
 
       if (qKey && !exactMatch) {
         const typedLabel = formatTagLabel(badgeInput.value);
         html += `
-          <button type="button" class="btn-secondary" data-pick-tag="${typedLabel.replace(/"/g, "&quot;")}" style="padding:4px 10px;font-size:0.74rem;border-color:var(--primary);color:var(--primary)">
+          <button type="button" class="btn-secondary" data-pick-tag="${escapeAttr(typedLabel)}" style="padding:4px 10px;font-size:0.74rem;border-color:var(--primary);color:var(--primary)">
             Criar selo "${typedLabel}"
           </button>
         `;
@@ -769,88 +790,105 @@ function openCollectionModal(col, item = null) {
 
     form.onsubmit = async e => {
       e.preventDefault();
-      if (badgeInput.value.trim()) {
-        addTagValue(badgeInput.value);
+      try {
+        if (badgeInput.value.trim()) {
+          addTagValue(badgeInput.value);
+        }
+        const finalTags = selectedTags.length ? [...selectedTags] : ["NOTÍCIAS"];
+        const finalPhotos = collectArticlePhotoRows(form).filter(p => p.url);
+        const authorVal = (document.getElementById("f_author").value || "").trim() || "Redação Radar";
+        const rawDateVal = (document.getElementById("f_date").value || "").trim();
+        const dateLabelVal = rawDateVal && rawDateVal.toLowerCase() !== "hoje"
+          ? rawDateVal
+          : formatFixedBrasiliaDate(fixedPublishedAt);
+
+        const payload = {
+          section: document.getElementById("f_sec").value,
+          badge: finalTags[0],
+          tags: finalTags,
+          author: authorVal,
+          title: document.getElementById("f_title").value,
+          subtitle: document.getElementById("f_sub").value,
+          seoDescription: document.getElementById("f_seo").value.trim(),
+          image: document.getElementById("f_img").value,
+          content: document.getElementById("f_content").value,
+          embedHtml: document.getElementById("f_embed").value.trim(),
+          midPhotos: finalPhotos,
+          dateLabel: dateLabelVal,
+          publishedAt: fixedPublishedAt,
+          featured: document.getElementById("f_feat").checked,
+          createdAt: item?.createdAt || fixedPublishedAt,
+          ...readValidityPayload()
+        };
+
+        await saveNewsTagsToDb(finalTags);
+        isEdit ? await db.collection("news").doc(item.id).update(payload) : await db.collection("news").add(payload);
+        closeEditorModal();
+        notify("Matéria publicada.");
+      } catch (err) {
+        notify("Erro ao publicar matéria.");
       }
-      const finalTags = selectedTags.length ? [...selectedTags] : ["NOTÍCIAS"];
-      const finalPhotos = collectArticlePhotoRows(form).filter(p => p.url);
-      const authorVal = (document.getElementById("f_author").value || "").trim() || "Redação Radar";
-      const rawDateVal = (document.getElementById("f_date").value || "").trim();
-      const dateLabelVal = rawDateVal && rawDateVal.toLowerCase() !== "hoje"
-        ? rawDateVal
-        : formatFixedBrasiliaDate(fixedPublishedAt);
-
-      const payload = {
-        section: document.getElementById("f_sec").value,
-        badge: finalTags[0],
-        tags: finalTags,
-        author: authorVal,
-        title: document.getElementById("f_title").value,
-        subtitle: document.getElementById("f_sub").value,
-        seoDescription: document.getElementById("f_seo").value.trim(),
-        image: document.getElementById("f_img").value,
-        content: document.getElementById("f_content").value,
-        embedHtml: document.getElementById("f_embed").value.trim(),
-        midPhotos: finalPhotos,
-        dateLabel: dateLabelVal,
-        publishedAt: fixedPublishedAt,
-        featured: document.getElementById("f_feat").checked,
-        createdAt: item?.createdAt || fixedPublishedAt
-      };
-
-      await saveNewsTagsToDb(finalTags);
-      isEdit ? await db.collection("news").doc(item.id).update(payload) : await db.collection("news").add(payload);
-      closeEditorModal();
-      notify("Matéria publicada.");
     };
   }
 
   if (col === "artists") {
     titleEl.textContent = isEdit ? "Editar Artista" : "Novo Artista em Alta";
     form.innerHTML = `
-      <div class="field-group"><label>Nome do Artista / Dupla</label><input class="field-input" id="f_name" value="${item?.name || ""}" required></div>
+      <div class="field-group"><label>Nome do Artista / Dupla</label><input class="field-input" id="f_name" value="${escapeAttr(item?.name || "")}" required></div>
       ${imageInputBlock("f_img", "Foto Circular do Artista", item?.image || "")}
-      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Artista</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        name: document.getElementById("f_name").value,
-        image: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value)
-      };
-      isEdit ? await db.collection("artists").doc(item.id).update(payload) : await db.collection("artists").add(payload);
-      closeEditorModal();
-      notify("Artista salvo.");
+      try {
+        const payload = {
+          name: document.getElementById("f_name").value,
+          image: document.getElementById("f_img").value,
+          order: Number(document.getElementById("f_order").value),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("artists").doc(item.id).update(payload) : await db.collection("artists").add(payload);
+        closeEditorModal();
+        notify("Artista salvo.");
+      } catch (err) {
+        notify("Erro ao salvar artista.");
+      }
     };
   }
 
   if (col === "topHits") {
     titleEl.textContent = isEdit ? "Editar Música do Ranking" : "Nova Música no Ranking";
     form.innerHTML = `
-      <div class="field-group"><label>Posição (1 a 10)</label><input type="number" class="field-input" id="f_pos" value="${item?.position || 1}" required></div>
-      <div class="field-group"><label>Nome da Música</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
-      <div class="field-group"><label>Artista</label><input class="field-input" id="f_art" value="${item?.artist || ""}" required></div>
+      <div class="field-group"><label>Posição (1 a 10)</label><input type="number" class="field-input" id="f_pos" value="${escapeAttr(item?.position || 1)}" required></div>
+      <div class="field-group"><label>Nome da Música</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
+      <div class="field-group"><label>Artista</label><input class="field-input" id="f_art" value="${escapeAttr(item?.artist || "")}" required></div>
       ${imageInputBlock("f_img", "Capa do Single / Álbum", item?.image || "")}
       <div class="field-group">
         <label>Link do Clipe no YouTube (toca no espaço Lançamento ao clicar)</label>
-        <input type="url" class="field-input" id="f_yt" value="${item?.youtubeUrl || ""}" placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/...">
+        <input type="url" class="field-input" id="f_yt" value="${escapeAttr(item?.youtubeUrl || "")}" placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/...">
       </div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Posição</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        position: Number(document.getElementById("f_pos").value),
-        title: document.getElementById("f_title").value,
-        artist: document.getElementById("f_art").value,
-        image: document.getElementById("f_img").value,
-        youtubeUrl: document.getElementById("f_yt").value.trim()
-      };
-      isEdit ? await db.collection("topHits").doc(item.id).update(payload) : await db.collection("topHits").add(payload);
-      closeEditorModal();
-      notify("Ranking atualizado.");
+      try {
+        const payload = {
+          position: Number(document.getElementById("f_pos").value),
+          title: document.getElementById("f_title").value,
+          artist: document.getElementById("f_art").value,
+          image: document.getElementById("f_img").value,
+          youtubeUrl: document.getElementById("f_yt").value.trim(),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("topHits").doc(item.id).update(payload) : await db.collection("topHits").add(payload);
+        closeEditorModal();
+        notify("Ranking atualizado.");
+      } catch (err) {
+        notify("Erro ao salvar posição.");
+      }
     };
   }
 
@@ -858,53 +896,65 @@ function openCollectionModal(col, item = null) {
     titleEl.textContent = isEdit ? "Editar Programa" : "Novo Programa na Grade";
     form.innerHTML = `
       <div class="form-grid-2">
-        <div class="field-group"><label>Horário Início (HH:MM)</label><input class="field-input" id="f_start" value="${item?.startTime || "09:00"}" required></div>
-        <div class="field-group"><label>Horário Término (HH:MM)</label><input class="field-input" id="f_end" value="${item?.endTime || "12:00"}" required></div>
+        <div class="field-group"><label>Horário Início (HH:MM)</label><input class="field-input" id="f_start" value="${escapeAttr(item?.startTime || "09:00")}" required></div>
+        <div class="field-group"><label>Horário Término (HH:MM)</label><input class="field-input" id="f_end" value="${escapeAttr(item?.endTime || "12:00")}" required></div>
       </div>
-      <div class="field-group"><label>Nome do Programa</label><input class="field-input" id="f_title" value="${item?.title || ""}" required></div>
+      <div class="field-group"><label>Nome do Programa</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
       <div class="field-group"><label>Descrição</label><textarea class="field-input" id="f_desc" rows="3" required>${item?.description || ""}</textarea></div>
-      <div class="field-group"><label>Nome do Locutor</label><input class="field-input" id="f_host" value="${item?.host || "Althieres Dias"}" required></div>
+      <div class="field-group"><label>Nome do Locutor</label><input class="field-input" id="f_host" value="${escapeAttr(item?.host || "Althieres Dias")}" required></div>
       ${imageInputBlock("f_img", "Foto do Locutor", item?.hostImage || "")}
-      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Programa</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        startTime: document.getElementById("f_start").value,
-        endTime: document.getElementById("f_end").value,
-        title: document.getElementById("f_title").value,
-        description: document.getElementById("f_desc").value,
-        host: document.getElementById("f_host").value,
-        hostImage: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value)
-      };
-      isEdit ? await db.collection("schedule").doc(item.id).update(payload) : await db.collection("schedule").add(payload);
-      closeEditorModal();
-      notify("Programação atualizada.");
+      try {
+        const payload = {
+          startTime: document.getElementById("f_start").value,
+          endTime: document.getElementById("f_end").value,
+          title: document.getElementById("f_title").value,
+          description: document.getElementById("f_desc").value,
+          host: document.getElementById("f_host").value,
+          hostImage: document.getElementById("f_img").value,
+          order: Number(document.getElementById("f_order").value),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("schedule").doc(item.id).update(payload) : await db.collection("schedule").add(payload);
+        closeEditorModal();
+        notify("Programação atualizada.");
+      } catch (err) {
+        notify("Erro ao salvar programa.");
+      }
     };
   }
 
   if (col === "feed") {
     titleEl.textContent = isEdit ? "Editar Post do Feed" : "Novo Card no Tá no Feed";
     form.innerHTML = `
-      <div class="field-group"><label>Legenda Curta</label><input class="field-input" id="f_cap" value="${item?.caption || ""}" required></div>
+      <div class="field-group"><label>Legenda Curta</label><input class="field-input" id="f_cap" value="${escapeAttr(item?.caption || "")}" required></div>
       ${imageInputBlock("f_img", "Imagem Vertical (9:16)", item?.image || "")}
-      <div class="field-group"><label>Link do Post / Reel (@radartvmg)</label><input class="field-input" id="f_link" value="${item?.link || "https://instagram.com/radartvmg"}" required></div>
-      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      <div class="field-group"><label>Link do Post / Reel (@radartvmg)</label><input class="field-input" id="f_link" value="${escapeAttr(item?.link || "https://instagram.com/radartvmg")}" required></div>
+      <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Card</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
-      const payload = {
-        caption: document.getElementById("f_cap").value,
-        image: document.getElementById("f_img").value,
-        link: document.getElementById("f_link").value,
-        order: Number(document.getElementById("f_order").value)
-      };
-      isEdit ? await db.collection("feed").doc(item.id).update(payload) : await db.collection("feed").add(payload);
-      closeEditorModal();
-      notify("Feed atualizado.");
+      try {
+        const payload = {
+          caption: document.getElementById("f_cap").value,
+          image: document.getElementById("f_img").value,
+          link: document.getElementById("f_link").value,
+          order: Number(document.getElementById("f_order").value),
+          ...readValidityPayload()
+        };
+        isEdit ? await db.collection("feed").doc(item.id).update(payload) : await db.collection("feed").add(payload);
+        closeEditorModal();
+        notify("Feed atualizado.");
+      } catch (err) {
+        notify("Erro ao salvar card.");
+      }
     };
   }
 
@@ -948,7 +998,9 @@ function runListenerRaffle() {
 
 function renderActiveTab() {
   const container = document.getElementById("cmsContent");
+  if (!container) return;
   const tab = adminState.tab;
+  const nowMs = Date.now();
 
   if (tab === "overview") {
     const todayKey = getBrasiliaDateKey();
@@ -1044,7 +1096,6 @@ function renderActiveTab() {
   }
 
   if (tab === "banners") {
-    const nowMs = Date.now();
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
@@ -1054,7 +1105,7 @@ function renderActiveTab() {
         <table class="data-table">
           <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.banners.map(b => {
+            ${adminState.banners.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(b => {
               const isHidden = Boolean(b.hidden === true || b.visible === false);
               return `
                 <tr>
@@ -1065,7 +1116,7 @@ function renderActiveTab() {
                   <td>${getValidityBadgeHtml(b, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
                     <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
-                    <button class="btn-secondary" onclick='openCollectionModal("banners", ${JSON.stringify(b).replace(/'/g, "&#39;")})'>Editar</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("banners", ${escapeAttr(JSON.stringify(b))})'>Editar</button>
                     <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
                   </td>
                 </tr>
@@ -1078,7 +1129,6 @@ function renderActiveTab() {
   }
 
   if (tab === "promos") {
-    const nowMs = Date.now();
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
@@ -1088,7 +1138,7 @@ function renderActiveTab() {
         <table class="data-table">
           <thead><tr><th>Ordem</th><th>Banner</th><th>Título</th><th>Link</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.promos.map(p => {
+            ${adminState.promos.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(p => {
               const isHidden = Boolean(p.hidden === true || p.visible === false);
               return `
                 <tr>
@@ -1099,7 +1149,7 @@ function renderActiveTab() {
                   <td>${getValidityBadgeHtml(p, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
                     <button class="btn-secondary" onclick="toggleItemHidden('promos','${p.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
-                    <button class="btn-secondary" onclick='openCollectionModal("promos", ${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("promos", ${escapeAttr(JSON.stringify(p))})'>Editar</button>
                     <button class="btn-danger" onclick="deleteDoc('promos','${p.id}')">Excluir</button>
                   </td>
                 </tr>
@@ -1119,13 +1169,14 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('news')">Publicar Matéria</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Autor</th><th>Data</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Autor</th><th>Data</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.news.map(n => {
+            ${adminState.news.slice().sort((a, b) => (b.publishedAt || b.createdAt || 0) - (a.publishedAt || a.createdAt || 0)).map(n => {
               const tags = Array.isArray(n.tags) && n.tags.length ? n.tags : [n.badge || "NOTÍCIAS"];
               const fixedDate = (n.dateLabel && n.dateLabel.trim().toLowerCase() !== "hoje")
                 ? n.dateLabel
                 : formatFixedBrasiliaDate(n.publishedAt || n.createdAt || Date.now());
+              const isHidden = Boolean(n.hidden === true || n.visible === false);
               return `
                 <tr>
                   <td><img class="thumb-mini" src="${n.image}" alt=""></td>
@@ -1134,8 +1185,10 @@ function renderActiveTab() {
                   <td><strong>${n.title}</strong></td>
                   <td>${n.author || "Redação Radar"}</td>
                   <td>${fixedDate}</td>
-                  <td style="display:flex;gap:6px">
-                    <button class="btn-secondary" onclick='openCollectionModal("news", ${JSON.stringify(n).replace(/'/g, "&#39;")})'>Editar</button>
+                  <td>${getValidityBadgeHtml(n, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('news','${n.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("news", ${escapeAttr(JSON.stringify(n))})'>Editar</button>
                     <button class="btn-danger" onclick="deleteDoc('news','${n.id}')">Excluir</button>
                   </td>
                 </tr>
@@ -1155,19 +1208,24 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('artists')">Adicionar Artista</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Foto</th><th>Nome</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Ordem</th><th>Foto</th><th>Nome</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.artists.map(a => `
-              <tr>
-                <td>${a.order || 1}</td>
-                <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${a.image}" alt=""></td>
-                <td><strong>${a.name}</strong></td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("artists", ${JSON.stringify(a).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('artists','${a.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.artists.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(a => {
+              const isHidden = Boolean(a.hidden === true || a.visible === false);
+              return `
+                <tr>
+                  <td>${a.order || 1}</td>
+                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${a.image}" alt=""></td>
+                  <td><strong>${a.name}</strong></td>
+                  <td>${getValidityBadgeHtml(a, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('artists','${a.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("artists", ${escapeAttr(JSON.stringify(a))})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('artists','${a.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -1180,12 +1238,12 @@ function renderActiveTab() {
       <div class="panel-card">
         <div class="panel-header"><h2>Seção Lançamento (Clipe em Destaque)</h2></div>
         <form id="launchForm">
-          <div class="field-group"><label>Etiqueta</label><input class="field-input" id="l_kicker" value="${l.kicker || ""}" required></div>
-          <div class="field-group"><label>Título do Lançamento</label><input class="field-input" id="l_title" value="${l.title || ""}" required></div>
+          <div class="field-group"><label>Etiqueta</label><input class="field-input" id="l_kicker" value="${escapeAttr(l.kicker || "")}" required></div>
+          <div class="field-group"><label>Título do Lançamento</label><input class="field-input" id="l_title" value="${escapeAttr(l.title || "")}" required></div>
           ${imageInputBlock("l_img", "Imagem Panorâmica de Fundo", l.image || "")}
           <div class="form-grid-2">
-            <div class="field-group"><label>Link do Clipe no YouTube</label><input class="field-input" id="l_yt" value="${l.youtubeUrl || ""}" required></div>
-            <div class="field-group"><label>Link do Canal (@radartvmg)</label><input class="field-input" id="l_ch" value="${l.channelUrl || ""}" required></div>
+            <div class="field-group"><label>Link do Clipe no YouTube</label><input class="field-input" id="l_yt" value="${escapeAttr(l.youtubeUrl || "")}" required></div>
+            <div class="field-group"><label>Link do Canal (@radartvmg)</label><input class="field-input" id="l_ch" value="${escapeAttr(l.channelUrl || "")}" required></div>
           </div>
           <button type="submit" class="btn-primary">Salvar Lançamento</button>
         </form>
@@ -1193,14 +1251,18 @@ function renderActiveTab() {
     `;
     document.getElementById("launchForm").onsubmit = async e => {
       e.preventDefault();
-      await db.collection("site_data").doc("launch").set({
-        kicker: document.getElementById("l_kicker").value,
-        title: document.getElementById("l_title").value,
-        image: document.getElementById("l_img").value,
-        youtubeUrl: document.getElementById("l_yt").value,
-        channelUrl: document.getElementById("l_ch").value
-      });
-      notify("Seção Lançamento atualizada.");
+      try {
+        await db.collection("site_data").doc("launch").set({
+          kicker: document.getElementById("l_kicker").value,
+          title: document.getElementById("l_title").value,
+          image: document.getElementById("l_img").value,
+          youtubeUrl: document.getElementById("l_yt").value,
+          channelUrl: document.getElementById("l_ch").value
+        });
+        notify("Seção Lançamento atualizada.");
+      } catch (err) {
+        notify("Erro ao salvar lançamento.");
+      }
     };
   }
 
@@ -1212,21 +1274,26 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('topHits')">Adicionar Música</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Posição</th><th>Capa</th><th>Música</th><th>Artista</th><th>Clipe (YouTube)</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Posição</th><th>Capa</th><th>Música</th><th>Artista</th><th>Clipe (YouTube)</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.topHits.sort((a, b) => a.position - b.position).map(t => `
-              <tr>
-                <td><strong>#${t.position}</strong></td>
-                <td><img class="thumb-mini" src="${t.image}" alt=""></td>
-                <td><strong>${t.title}</strong></td>
-                <td>${t.artist}</td>
-                <td>${t.youtubeUrl ? `<a href="${t.youtubeUrl}" target="_blank" rel="noopener" class="badge-pill">YouTube</a>` : `<span style="color:var(--muted);font-size:0.76rem">Sem link</span>`}</td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("topHits", ${JSON.stringify(t).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('topHits','${t.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.topHits.slice().sort((a, b) => a.position - b.position).map(t => {
+              const isHidden = Boolean(t.hidden === true || t.visible === false);
+              return `
+                <tr>
+                  <td><strong>#${t.position}</strong></td>
+                  <td><img class="thumb-mini" src="${t.image}" alt=""></td>
+                  <td><strong>${t.title}</strong></td>
+                  <td>${t.artist}</td>
+                  <td>${t.youtubeUrl ? `<a href="${escapeAttr(t.youtubeUrl)}" target="_blank" rel="noopener" class="badge-pill">YouTube</a>` : `<span style="color:var(--muted);font-size:0.76rem">Sem link</span>`}</td>
+                  <td>${getValidityBadgeHtml(t, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('topHits','${t.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("topHits", ${escapeAttr(JSON.stringify(t))})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('topHits','${t.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -1241,20 +1308,25 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('schedule')">Novo Programa</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Horário</th><th>Foto</th><th>Programa</th><th>Locutor</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Horário</th><th>Foto</th><th>Programa</th><th>Locutor</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.schedule.sort((a, b) => (a.order || 0) - (b.order || 0)).map(s => `
-              <tr>
-                <td><strong>${s.startTime} - ${s.endTime}</strong></td>
-                <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${s.hostImage}" alt=""></td>
-                <td><strong>${s.title}</strong></td>
-                <td>${s.host}</td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("schedule", ${JSON.stringify(s).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('schedule','${s.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.schedule.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(s => {
+              const isHidden = Boolean(s.hidden === true || s.visible === false);
+              return `
+                <tr>
+                  <td><strong>${s.startTime} - ${s.endTime}</strong></td>
+                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${s.hostImage}" alt=""></td>
+                  <td><strong>${s.title}</strong></td>
+                  <td>${s.host}</td>
+                  <td>${getValidityBadgeHtml(s, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('schedule','${s.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("schedule", ${escapeAttr(JSON.stringify(s))})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('schedule','${s.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -1269,19 +1341,24 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('feed')">Novo Card</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Imagem</th><th>Legenda</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Ordem</th><th>Imagem</th><th>Legenda</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.feed.map(f => `
-              <tr>
-                <td>${f.order || 1}</td>
-                <td><img class="thumb-mini" src="${f.image}" alt=""></td>
-                <td>${f.caption}</td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("feed", ${JSON.stringify(f).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('feed','${f.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.feed.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(f => {
+              const isHidden = Boolean(f.hidden === true || f.visible === false);
+              return `
+                <tr>
+                  <td>${f.order || 1}</td>
+                  <td><img class="thumb-mini" src="${f.image}" alt=""></td>
+                  <td>${f.caption}</td>
+                  <td>${getValidityBadgeHtml(f, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('feed','${f.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("feed", ${escapeAttr(JSON.stringify(f))})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('feed','${f.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -1323,30 +1400,30 @@ function renderActiveTab() {
         <div class="panel-header"><h2>Configurações Gerais, Áudio, ImgBB e Contatos</h2></div>
         <form id="settingsForm">
           <div class="form-grid-2">
-            <div class="field-group"><label>Nome da Emissora</label><input class="field-input" id="s_name" value="${s.stationName}"></div>
-            <div class="field-group"><label>Identificação Praça / Frequência</label><input class="field-input" id="s_city" value="${s.cityLabel}"></div>
+            <div class="field-group"><label>Nome da Emissora</label><input class="field-input" id="s_name" value="${escapeAttr(s.stationName)}"></div>
+            <div class="field-group"><label>Identificação Praça / Frequência</label><input class="field-input" id="s_city" value="${escapeAttr(s.cityLabel)}"></div>
           </div>
           ${imageInputBlock("s_logo", "URL da Logo Oficial", s.logoUrl)}
           <div class="form-grid-2">
-            <div class="field-group"><label>URL do Streaming Ao Vivo (Zeno.fm)</label><input class="field-input" id="s_stream" value="${s.streamUrl}"></div>
-            <div class="field-group"><label>URL API RDS (Metadados Zeno.fm)</label><input class="field-input" id="s_rds" value="${s.rdsUrl}"></div>
+            <div class="field-group"><label>URL do Streaming Ao Vivo (Zeno.fm)</label><input class="field-input" id="s_stream" value="${escapeAttr(s.streamUrl)}"></div>
+            <div class="field-group"><label>URL API RDS (Metadados Zeno.fm)</label><input class="field-input" id="s_rds" value="${escapeAttr(s.rdsUrl)}"></div>
           </div>
           <div class="form-grid-2">
-            <div class="field-group"><label>Chave API ImgBB (Para upload direto de fotos)</label><input class="field-input" id="s_imgbb" value="${s.imgbbApiKey || ""}" placeholder="Cole sua API Key gratuita do imgbb.com aqui"></div>
-            <div class="field-group"><label>Link do Aplicativo (QR Code)</label><input class="field-input" id="s_app" value="${s.appUrl}"></div>
+            <div class="field-group"><label>Chave API ImgBB (Para upload direto de fotos)</label><input class="field-input" id="s_imgbb" value="${escapeAttr(s.imgbbApiKey || "")}" placeholder="Cole sua API Key gratuita do imgbb.com aqui"></div>
+            <div class="field-group"><label>Link do Aplicativo (QR Code)</label><input class="field-input" id="s_app" value="${escapeAttr(s.appUrl)}"></div>
           </div>
           <div class="form-grid-2">
-            <div class="field-group"><label>WhatsApp / Comercial / Administrativo</label><input class="field-input" id="s_wa" value="${s.whatsapp}"></div>
-            <div class="field-group"><label>Arroba Instagram</label><input class="field-input" id="s_ig" value="${s.instagramHandle}"></div>
+            <div class="field-group"><label>WhatsApp / Comercial / Administrativo</label><input class="field-input" id="s_wa" value="${escapeAttr(s.whatsapp)}"></div>
+            <div class="field-group"><label>Arroba Instagram</label><input class="field-input" id="s_ig" value="${escapeAttr(s.instagramHandle)}"></div>
           </div>
           <div class="form-grid-2">
-            <div class="field-group"><label>Endereço Linha 1</label><input class="field-input" id="s_addr1" value="${s.addressLine1}"></div>
-            <div class="field-group"><label>Endereço Linha 2</label><input class="field-input" id="s_addr2" value="${s.addressLine2}"></div>
+            <div class="field-group"><label>Endereço Linha 1</label><input class="field-input" id="s_addr1" value="${escapeAttr(s.addressLine1)}"></div>
+            <div class="field-group"><label>Endereço Linha 2</label><input class="field-input" id="s_addr2" value="${escapeAttr(s.addressLine2)}"></div>
           </div>
-          <div class="field-group"><label>Texto Institucional (A Radar)</label><textarea class="field-input" id="s_about" rows="4">${s.aboutText}</textarea></div>
+          <div class="field-group"><label>Texto Institucional (A Radar)</label><textarea class="field-input" id="s_about" rows="4">${s.aboutText || ""}</textarea></div>
           <div class="form-grid-2">
-            <div class="field-group"><label>Título Seção Cadastro</label><input class="field-input" id="s_mtitle" value="${s.promoClubTitle}"></div>
-            <div class="field-group"><label>Subtítulo Seção Cadastro</label><input class="field-input" id="s_msub" value="${s.promoClubSubtitle}"></div>
+            <div class="field-group"><label>Título Seção Cadastro</label><input class="field-input" id="s_mtitle" value="${escapeAttr(s.promoClubTitle)}"></div>
+            <div class="field-group"><label>Subtítulo Seção Cadastro</label><input class="field-input" id="s_msub" value="${escapeAttr(s.promoClubSubtitle)}"></div>
           </div>
           <button type="submit" class="btn-primary">Salvar Todas as Configurações</button>
         </form>
@@ -1354,28 +1431,32 @@ function renderActiveTab() {
     `;
     document.getElementById("settingsForm").onsubmit = async e => {
       e.preventDefault();
-      const phoneVal = document.getElementById("s_wa").value;
-      const updated = {
-        stationName: document.getElementById("s_name").value,
-        cityLabel: document.getElementById("s_city").value,
-        logoUrl: document.getElementById("s_logo").value,
-        streamUrl: document.getElementById("s_stream").value,
-        rdsUrl: document.getElementById("s_rds").value,
-        imgbbApiKey: document.getElementById("s_imgbb").value.trim(),
-        appUrl: document.getElementById("s_app").value,
-        whatsapp: phoneVal,
-        phoneCommercial: phoneVal,
-        phoneAdmin: phoneVal,
-        instagramHandle: document.getElementById("s_ig").value,
-        addressLine1: document.getElementById("s_addr1").value,
-        addressLine2: document.getElementById("s_addr2").value,
-        aboutText: document.getElementById("s_about").value,
-        promoClubTitle: document.getElementById("s_mtitle").value,
-        promoClubSubtitle: document.getElementById("s_msub").value
-      };
-      await db.collection("site_data").doc("settings").set(updated, { merge: true });
-      adminState.settings = { ...adminState.settings, ...updated };
-      notify("Configurações salvas e aplicadas ao portal.");
+      try {
+        const phoneVal = document.getElementById("s_wa").value;
+        const updated = {
+          stationName: document.getElementById("s_name").value,
+          cityLabel: document.getElementById("s_city").value,
+          logoUrl: document.getElementById("s_logo").value,
+          streamUrl: document.getElementById("s_stream").value,
+          rdsUrl: document.getElementById("s_rds").value,
+          imgbbApiKey: document.getElementById("s_imgbb").value.trim(),
+          appUrl: document.getElementById("s_app").value,
+          whatsapp: phoneVal,
+          phoneCommercial: phoneVal,
+          phoneAdmin: phoneVal,
+          instagramHandle: document.getElementById("s_ig").value,
+          addressLine1: document.getElementById("s_addr1").value,
+          addressLine2: document.getElementById("s_addr2").value,
+          aboutText: document.getElementById("s_about").value,
+          promoClubTitle: document.getElementById("s_mtitle").value,
+          promoClubSubtitle: document.getElementById("s_msub").value
+        };
+        await db.collection("site_data").doc("settings").set(updated, { merge: true });
+        adminState.settings = { ...adminState.settings, ...updated };
+        notify("Configurações salvas e aplicadas ao portal.");
+      } catch (err) {
+        notify("Erro ao salvar configurações.");
+      }
     };
   }
 }
@@ -1428,52 +1509,96 @@ function initAdminListeners() {
     if (adminState.tab === "overview") renderActiveTab();
   });
 
-  setInterval(() => {
+  if (presenceTimerId) clearInterval(presenceTimerId);
+  presenceTimerId = setInterval(() => {
     if (adminState.tab === "overview") renderActiveTab();
   }, 15000);
 }
 
 function enterDashboard() {
-  document.getElementById("loginScreen").style.display = "none";
-  document.getElementById("cmsLayout").classList.add("active");
+  const loginScreen = document.getElementById("loginScreen");
+  const cmsLayout = document.getElementById("cmsLayout");
+  if (loginScreen) loginScreen.style.display = "none";
+  if (cmsLayout) cmsLayout.classList.add("active");
   initAdminListeners();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const imagePicker = document.getElementById("hiddenImagePicker");
+  if (imagePicker) {
+    imagePicker.addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file || !adminState.uploadTargetInputId) return;
+      notify("Enviando imagem...");
+      const formData = new FormData();
+      formData.append("image", file);
+      try {
+        const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(adminState.settings.imgbbApiKey)}`, {
+          method: "POST",
+          body: formData
+        });
+        const data = await res.json();
+        if (data.success && data.data && data.data.url) {
+          const targetEl = document.getElementById(adminState.uploadTargetInputId);
+          if (targetEl) {
+            targetEl.value = data.data.url;
+            targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+          notify("Imagem enviada com sucesso.");
+        } else {
+          notify("Falha ao enviar imagem. Verifique sua chave ImgBB.");
+        }
+      } catch (err) {
+        notify("Erro de conexão ao enviar imagem.");
+      }
+      e.target.value = "";
+    });
+  }
+
   if (sessionStorage.getItem("radar_admin_auth") === "1") {
     enterDashboard();
   }
 
-  document.getElementById("loginForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const u = document.getElementById("loginUser").value.trim();
-    const p = document.getElementById("loginPass").value;
-    const expectedU = await sha256Hex(decodeSeed(RADAR_CONFIG.authSeed.u));
-    const expectedP = await sha256Hex(decodeSeed(RADAR_CONFIG.authSeed.p));
-    const inputU = await sha256Hex(u);
-    const inputP = await sha256Hex(p);
+  const loginForm = document.getElementById("loginForm");
+  if (loginForm) {
+    loginForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const u = document.getElementById("loginUser").value.trim();
+      const p = document.getElementById("loginPass").value;
+      const expectedU = await sha256Hex(decodeSeed(RADAR_CONFIG.authSeed.u));
+      const expectedP = await sha256Hex(decodeSeed(RADAR_CONFIG.authSeed.p));
+      const inputU = await sha256Hex(u);
+      const inputP = await sha256Hex(p);
 
-    if (inputU === expectedU && inputP === expectedP) {
-      sessionStorage.setItem("radar_admin_auth", "1");
-      enterDashboard();
-    } else {
-      notify("Usuário ou senha inválidos.");
-    }
-  });
+      if (inputU === expectedU && inputP === expectedP) {
+        sessionStorage.setItem("radar_admin_auth", "1");
+        enterDashboard();
+      } else {
+        notify("Usuário ou senha inválidos.");
+      }
+    });
+  }
 
-  document.getElementById("logoutBtn").addEventListener("click", () => {
-    sessionStorage.removeItem("radar_admin_auth");
-    window.location.reload();
-  });
+  const logoutBtn = document.getElementById("logoutBtn");
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", () => {
+      sessionStorage.removeItem("radar_admin_auth");
+      window.location.reload();
+    });
+  }
 
-  document.getElementById("seedFirebaseBtn").addEventListener("click", seedDefaultData);
+  const seedBtn = document.getElementById("seedFirebaseBtn");
+  if (seedBtn) {
+    seedBtn.addEventListener("click", seedDefaultData);
+  }
 
   document.querySelectorAll(".nav-tab").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       adminState.tab = btn.dataset.tab;
-      document.getElementById("pageHeading").textContent = btn.textContent;
+      const heading = document.getElementById("pageHeading");
+      if (heading) heading.textContent = btn.textContent;
       renderActiveTab();
     });
   });
