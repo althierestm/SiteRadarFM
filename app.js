@@ -13,6 +13,9 @@ const FALLBACK_CONTENT = typeof DEFAULT_CONTENT === "object" && DEFAULT_CONTENT 
 };
 
 const MOBILE_BREAKPOINT_PX = 768;
+const HERO_AUTO_RSS_CACHE_KEY = "radar_hero_auto_2x_daily_v1";
+const HERO_AUTO_REFRESH_MS = 12 * 60 * 60 * 1000;
+const DEFAULT_SLIDE_SECONDS = 7;
 
 function isMobileViewport() {
   return window.innerWidth <= MOBILE_BREAKPOINT_PX;
@@ -84,6 +87,11 @@ const STATE_NAME_TO_UF = {
   "roraima": "RR", "santa catarina": "SC", "são paulo": "SP", "sao paulo": "SP",
   "sergipe": "SE", "tocantins": "TO"
 };
+
+let heroSlideTimerId = null;
+let heroProgressRafId = null;
+let heroSlideStartMs = 0;
+let heroSlideDurationMs = DEFAULT_SLIDE_SECONDS * 1000;
 
 function parseValidityTimestamp(rawVal, isEndDate = false) {
   if (rawVal === null || rawVal === undefined || rawVal === "") return null;
@@ -171,6 +179,22 @@ function getBannerList() {
   return [...rawList]
     .filter(b => b && (b.image || b.title))
     .sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+function getSlideDurationSeconds(banner) {
+  if (!banner || typeof banner !== "object") return DEFAULT_SLIDE_SECONDS;
+  const raw =
+    banner.durationSeconds ??
+    banner.slideDuration ??
+    banner.duration ??
+    banner.tempoSegundos ??
+    banner.seconds ??
+    state.settings?.bannerDurationSeconds ??
+    DEFAULT_SLIDE_SECONDS;
+
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0) return DEFAULT_SLIDE_SECONDS;
+  return num > 300 ? Math.max(2, Math.round(num / 1000)) : Math.max(2, Math.min(120, num));
 }
 
 function normalizeUf(rawState = "", isoCode = "") {
@@ -1073,7 +1097,148 @@ function isCleanBanner(banner) {
   );
 }
 
-function renderBanners() {
+function getLatestMusicAndSportHighlights(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh) {
+    try {
+      const rawSaved = localStorage.getItem(HERO_AUTO_RSS_CACHE_KEY);
+      if (rawSaved) {
+        const parsed = JSON.parse(rawSaved);
+        if (parsed && parsed.updatedAt && (now - Number(parsed.updatedAt)) < HERO_AUTO_REFRESH_MS) {
+          return Array.isArray(parsed.items) ? parsed.items : [];
+        }
+      }
+    } catch (e) {}
+  }
+
+  const musicPool = [
+    ...(Array.isArray(state.rssMusicNews) ? state.rssMusicNews : []),
+    ...(Array.isArray(state.news) ? state.news.filter(n => n && n.section === "musica") : [])
+  ]
+    .filter(n => n && n.title)
+    .sort((a, b) => (b.createdAt || b.publishedAt || 0) - (a.createdAt || a.publishedAt || 0));
+
+  const sportPool = [
+    ...(Array.isArray(state.rssSportNews) ? state.rssSportNews : []),
+    ...(Array.isArray(state.news) ? state.news.filter(n => n && (n.section === "institucional" || isSportArticleItem(n))) : [])
+  ]
+    .filter(n => n && n.title)
+    .sort((a, b) => (b.createdAt || b.publishedAt || 0) - (a.createdAt || a.publishedAt || 0));
+
+  const latestMusic = musicPool[0];
+  const latestSport = sportPool[0];
+  const generated = [];
+
+  if (latestMusic) {
+    generated.push({
+      id: `auto-hero-music-${latestMusic.id}`,
+      tag: "MUNDO DA MÚSICA",
+      title: latestMusic.title,
+      buttonText: "VER NOTÍCIA",
+      buttonLink: getArticleHref(latestMusic),
+      articleId: latestMusic.id,
+      image: getSafeImageUrl(latestMusic.image),
+      durationSeconds: DEFAULT_SLIDE_SECONDS,
+      order: 9991,
+      _isAutoNews: true
+    });
+  }
+
+  if (latestSport) {
+    generated.push({
+      id: `auto-hero-sport-${latestSport.id}`,
+      tag: "ESPORTES NO RADAR",
+      title: latestSport.title,
+      buttonText: "VER NOTÍCIA",
+      buttonLink: getArticleHref(latestSport),
+      articleId: latestSport.id,
+      image: getSafeImageUrl(latestSport.image),
+      durationSeconds: DEFAULT_SLIDE_SECONDS,
+      order: 9992,
+      _isAutoNews: true
+    });
+  }
+
+  if (generated.length) {
+    try {
+      localStorage.setItem(HERO_AUTO_RSS_CACHE_KEY, JSON.stringify({
+        updatedAt: now,
+        items: generated
+      }));
+    } catch (e) {}
+  }
+
+  return generated;
+}
+
+function getCombinedHeroSlides(forceRefreshAuto = false) {
+  const manualList = getBannerList();
+  const autoList = getLatestMusicAndSportHighlights(forceRefreshAuto);
+  return [...manualList, ...autoList];
+}
+
+function stopHeroSlideCycle() {
+  if (heroSlideTimerId) {
+    clearTimeout(heroSlideTimerId);
+    heroSlideTimerId = null;
+  }
+  if (heroProgressRafId) {
+    cancelAnimationFrame(heroProgressRafId);
+    heroProgressRafId = null;
+  }
+}
+
+function updateHeroProgressBars() {
+  const container = document.getElementById("heroSlides");
+  if (!container) return;
+
+  const segments = container.querySelectorAll("[data-hero-seg-index]");
+  if (!segments.length) return;
+
+  const elapsed = Math.max(0, Date.now() - heroSlideStartMs);
+  const currentPct = Math.max(0, Math.min(100, (elapsed / Math.max(1, heroSlideDurationMs)) * 100));
+
+  segments.forEach(seg => {
+    const idx = Number(seg.getAttribute("data-hero-seg-index"));
+    const fill = seg.querySelector("[data-hero-seg-fill]");
+    if (!fill) return;
+
+    if (idx < state.currentBanner) {
+      seg.classList.add("is-done");
+      seg.classList.remove("is-active");
+      fill.style.width = "100%";
+    } else if (idx === state.currentBanner) {
+      seg.classList.add("is-active");
+      seg.classList.remove("is-done");
+      fill.style.width = `${currentPct}%`;
+    } else {
+      seg.classList.remove("is-active", "is-done");
+      fill.style.width = "0%";
+    }
+  });
+
+  if (currentPct < 100 && heroSlideTimerId) {
+    heroProgressRafId = requestAnimationFrame(updateHeroProgressBars);
+  }
+}
+
+function scheduleHeroSlideCycle(slides) {
+  stopHeroSlideCycle();
+  if (!Array.isArray(slides) || slides.length <= 1) return;
+
+  const activeSlide = slides[state.currentBanner] || slides[0];
+  const seconds = getSlideDurationSeconds(activeSlide);
+  heroSlideDurationMs = seconds * 1000;
+  heroSlideStartMs = Date.now();
+
+  updateHeroProgressBars();
+
+  heroSlideTimerId = setTimeout(() => {
+    stepBanner(1);
+  }, heroSlideDurationMs);
+}
+
+function renderBanners(forceRefreshAuto = false) {
   try {
     const heroSection = document.querySelector(".hero-section");
     const container = document.getElementById("heroSlides");
@@ -1082,9 +1247,10 @@ function renderBanners() {
     const staleFixed = document.getElementById("heroFixedControls");
     if (staleFixed) staleFixed.remove();
 
-    const list = getBannerList();
+    const list = getCombinedHeroSlides(forceRefreshAuto);
 
     if (!list.length) {
+      stopHeroSlideCycle();
       container.innerHTML = "";
       if (heroSection) heroSection.style.display = "none";
       return;
@@ -1103,37 +1269,74 @@ function renderBanners() {
       </button>
     ` : "";
 
+    const progressSegmentsHtml = showArrows ? `
+      <div class="hero-progress-track" aria-label="Progresso dos destaques">
+        ${list.map((b, i) => {
+          const secs = getSlideDurationSeconds(b);
+          return `
+            <button
+              type="button"
+              class="hero-progress-seg ${i === state.currentBanner ? "is-active" : ""} ${i < state.currentBanner ? "is-done" : ""}"
+              data-hero-seg-index="${i}"
+              data-hero-goto="${i}"
+              title="${b.title || `Slide ${i + 1}`} (${secs}s)"
+              aria-label="Ir para destaque ${i + 1}"
+            >
+              <span class="hero-progress-fill" data-hero-seg-fill></span>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    ` : "";
+
     container.innerHTML = list.map((b, idx) => {
       const cleanMode = isCleanBanner(b);
       const isActive = idx === state.currentBanner;
+      const secs = getSlideDurationSeconds(b);
+      const badgeColor = b.tag && String(b.tag).toLowerCase().includes("esporte")
+        ? CATEGORY_COLORS.esporte.main
+        : (b.tag && (String(b.tag).toLowerCase().includes("música") || String(b.tag).toLowerCase().includes("musica"))
+          ? CATEGORY_COLORS.musica.main
+          : "");
+
       return `
-        <div class="hero-slide ${isActive ? "active" : ""} ${cleanMode ? "hero-slide--clean" : ""}">
+        <div class="hero-slide ${isActive ? "active" : ""} ${cleanMode ? "hero-slide--clean" : ""}" data-slide-duration="${secs}">
           <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
           ${cleanMode ? "" : `
             <div class="hero-overlay"></div>
             <div class="container">
               <div class="hero-content">
-                <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
+                <span class="hero-tag" ${badgeColor ? `style="background:${badgeColor};color:#ffffff"` : ""}>${b.tag || "DESTAQUE"}</span>
                 <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
                 <div class="hero-actions">
                   <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
                   ${arrowsHtml}
                 </div>
+                ${progressSegmentsHtml}
               </div>
             </div>
           `}
         </div>
       `;
     }).join("");
+
+    scheduleHeroSlideCycle(list);
   } catch (e) {}
 }
 
 function stepBanner(dir) {
-  const list = getBannerList();
+  const list = getCombinedHeroSlides(false);
   const total = list.length;
   if (!total) return;
   state.currentBanner = (state.currentBanner + dir + total) % total;
-  renderBanners();
+  renderBanners(false);
+}
+
+function goToBanner(index) {
+  const list = getCombinedHeroSlides(false);
+  if (!list.length) return;
+  state.currentBanner = Math.max(0, Math.min(list.length - 1, Number(index) || 0));
+  renderBanners(false);
 }
 
 function renderPromos() {
@@ -1457,6 +1660,7 @@ async function fetchMusicRssNews() {
   state.musicPage = 0;
   state.musicSlideDir = 0;
   renderNewsSections();
+  renderBanners(false);
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
@@ -1486,6 +1690,7 @@ async function fetchSportRssNews() {
   state.sportPage = 0;
   state.sportSlideDir = 0;
   renderNewsSections();
+  renderBanners(false);
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
 }
 
@@ -2477,11 +2682,12 @@ function bindFirestoreRealtime() {
   );
 
   const collections = [
-    ["banners", "banners", () => renderBanners()],
+    ["banners", "banners", () => renderBanners(false)],
     ["promos", "promos", () => renderPromos()],
     ["artists", "artists", () => renderArtists()],
     ["news", "news", () => {
       renderNewsSections();
+      renderBanners(false);
       if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
     }],
     ["topHits", "topHits", () => renderTopHits()],
@@ -2540,7 +2746,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   initLockScreenMediaSessionHandlers();
   applySettingsToDom();
-  renderBanners();
+  renderBanners(false);
   renderPromos();
   renderArtists();
   renderNewsSections();
@@ -2575,6 +2781,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("click", event => {
+    const gotoBtn = event.target.closest("[data-hero-goto]");
+    if (gotoBtn) {
+      event.preventDefault();
+      event.stopPropagation();
+      goToBanner(Number(gotoBtn.getAttribute("data-hero-goto") || 0));
+      return;
+    }
+
     const bannerBtn = event.target.closest("[data-banner-step]");
     if (bannerBtn) {
       event.preventDefault();
@@ -2630,10 +2844,9 @@ document.addEventListener("DOMContentLoaded", () => {
     closeArticleInline(true);
   });
 
-  setInterval(() => stepBanner(1), 7000);
   setInterval(() => renderSchedule(true), 60000);
   setInterval(() => {
-    renderBanners();
+    renderBanners(false);
     renderPromos();
   }, 60000);
   setInterval(() => {
@@ -2641,6 +2854,9 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchMusicRssNews();
     fetchSportRssNews();
   }, 600000);
+  setInterval(() => {
+    renderBanners(true);
+  }, HERO_AUTO_REFRESH_MS);
 
   window.addEventListener("resize", handleViewportScrollAndResize);
   window.addEventListener("scroll", handleViewportScrollAndResize, { passive: true });
