@@ -976,6 +976,55 @@ async function recordSiteVisitAndPresence() {
   presenceIntervalId = setInterval(sendPulse, 25000);
 }
 
+function isCleanBanner(banner) {
+  if (!banner) return false;
+  const mode = String(banner.mode || banner.type || banner.layout || "").toLowerCase().trim();
+  return Boolean(
+    banner.clean === true ||
+    banner.imageOnly === true ||
+    banner.onlyImage === true ||
+    banner.hideText === true ||
+    banner.noText === true ||
+    banner.semTexto === true ||
+    mode === "clean" ||
+    mode === "image" ||
+    mode === "image-only" ||
+    mode === "no-text"
+  );
+}
+
+function ensureHeroFixedControls(heroSection, totalSlides) {
+  if (!heroSection) return;
+  let fixedWrap = document.getElementById("heroFixedControls");
+  if (!fixedWrap) {
+    fixedWrap = document.createElement("div");
+    fixedWrap.id = "heroFixedControls";
+    fixedWrap.className = "hero-fixed-controls";
+    fixedWrap.innerHTML = `
+      <button type="button" class="hero-arrow hero-arrow--prev" id="heroPrevArrow" aria-label="Slide anterior">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <button type="button" class="hero-arrow hero-arrow--next" id="heroNextArrow" aria-label="Próximo slide">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    `;
+    heroSection.appendChild(fixedWrap);
+
+    document.getElementById("heroPrevArrow")?.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      stepBanner(-1);
+    });
+    document.getElementById("heroNextArrow")?.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      stepBanner(1);
+    });
+  }
+
+  fixedWrap.style.display = totalSlides > 1 ? "" : "none";
+}
+
 function renderBanners() {
   try {
     const heroSection = document.querySelector(".hero-section");
@@ -997,27 +1046,29 @@ function renderBanners() {
     if (heroSection) heroSection.style.display = "";
     if (state.currentBanner >= list.length) state.currentBanner = 0;
 
-    container.innerHTML = list.map((b, idx) => `
-      <div class="hero-slide ${idx === state.currentBanner ? "active" : ""}">
-        <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
-        <div class="hero-overlay"></div>
-        <div class="container">
-          <div class="hero-content">
-            <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
-            <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
-            <div class="hero-actions">
-              <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
-              <button class="hero-arrow" onclick="stepBanner(-1)" aria-label="Slide anterior">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-              </button>
-              <button class="hero-arrow" onclick="stepBanner(1)" aria-label="Próximo slide">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
-              </button>
+    container.innerHTML = list.map((b, idx) => {
+      const cleanMode = isCleanBanner(b);
+      const isActive = idx === state.currentBanner;
+      return `
+        <div class="hero-slide ${isActive ? "active" : ""} ${cleanMode ? "hero-slide--clean" : ""}">
+          <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
+          ${cleanMode ? "" : `
+            <div class="hero-overlay"></div>
+            <div class="container">
+              <div class="hero-content">
+                <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
+                <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
+                <div class="hero-actions">
+                  <a href="${b.buttonLink || "#promocoes"}" class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
+                </div>
+              </div>
             </div>
-          </div>
+          `}
         </div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
+
+    ensureHeroFixedControls(heroSection, list.length);
   } catch (e) {}
 }
 
@@ -1596,6 +1647,8 @@ function scrollToArticleBodyStart(readerSec) {
   });
 }
 
+let readerSwapTimer = null;
+
 function renderArticleReader(articleId, shouldScroll = true) {
   const homeSec = document.getElementById("portalHomeSections");
   const readerSec = document.getElementById("articleReaderSection");
@@ -1604,14 +1657,21 @@ function renderArticleReader(articleId, shouldScroll = true) {
   const item = findArticleById(articleId);
   state.activeArticleId = articleId || null;
 
+  if (readerSwapTimer) {
+    clearTimeout(readerSwapTimer);
+    readerSwapTimer = null;
+  }
+
   if (!item) {
     applySeoForArticle(null);
     const titleResetEl = document.getElementById("readerTitle");
     if (titleResetEl) titleResetEl.style.color = "";
     homeSec.style.display = "";
-    homeSec.style.opacity = "1";
-    readerSec.style.display = "none";
+    requestAnimationFrame(() => {
+      homeSec.style.opacity = "1";
+    });
     readerSec.style.opacity = "0";
+    readerSec.style.display = "none";
     return;
   }
 
@@ -1667,11 +1727,11 @@ function renderArticleReader(articleId, shouldScroll = true) {
     bodyEl.querySelectorAll(".article-adaptive-img").forEach(bindNaturalAspectRatio);
   }
 
-  readerSec.style.transition = "opacity 0.28s ease";
-  homeSec.style.transition = "opacity 0.2s ease";
+  readerSec.style.transition = "opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1)";
+  homeSec.style.transition = "opacity 0.24s ease";
   homeSec.style.opacity = "0";
 
-  setTimeout(() => {
+  readerSwapTimer = setTimeout(() => {
     homeSec.style.display = "none";
     readerSec.style.opacity = "0";
     readerSec.style.display = "";
@@ -1681,7 +1741,7 @@ function renderArticleReader(articleId, shouldScroll = true) {
     if (shouldScroll) {
       scrollToArticleBodyStart(readerSec);
     }
-  }, 110);
+  }, 160);
 }
 
 function openArticleInline(articleId, updateUrl = true) {
@@ -1710,17 +1770,21 @@ function closeArticleInline(updateUrl = true, anchorSelector = null) {
       window.history.pushState({}, "", url.toString());
     } catch (e) {}
   }
+  if (readerSwapTimer) {
+    clearTimeout(readerSwapTimer);
+    readerSwapTimer = null;
+  }
   const homeSec = document.getElementById("portalHomeSections");
   const readerSec = document.getElementById("articleReaderSection");
   if (readerSec) {
-    readerSec.style.transition = "opacity 0.2s ease";
+    readerSec.style.transition = "opacity 0.24s ease";
     readerSec.style.opacity = "0";
   }
-  setTimeout(() => {
+  readerSwapTimer = setTimeout(() => {
     if (readerSec) readerSec.style.display = "none";
     if (homeSec) {
       homeSec.style.display = "";
-      homeSec.style.transition = "opacity 0.28s ease";
+      homeSec.style.transition = "opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1)";
       requestAnimationFrame(() => {
         homeSec.style.opacity = "1";
         if (anchorSelector) {
@@ -1728,7 +1792,7 @@ function closeArticleInline(updateUrl = true, anchorSelector = null) {
         }
       });
     }
-  }, 110);
+  }, 160);
 }
 
 function extractArticleIdFromHref(href) {
@@ -1758,13 +1822,16 @@ function styleSectionHeadingAbove(gridId, colorHex, textOverride = null) {
 
 function slideGridSmoothly(grid, delta) {
   if (!grid) return;
-  const offsetPx = delta > 0 ? Math.min(80, Math.round(grid.clientWidth * 0.14)) : -Math.min(80, Math.round(grid.clientWidth * 0.14));
-  grid.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)";
-  grid.style.transform = `translateX(${offsetPx}px)`;
-  setTimeout(() => {
-    grid.style.transition = "transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1)";
-    grid.style.transform = "translateX(0px)";
-  }, 140);
+  const travelPx = delta > 0 ? 28 : -28;
+  grid.style.transition = "opacity 0.18s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)";
+  grid.style.opacity = "0.35";
+  grid.style.transform = `translateX(${travelPx}px)`;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      grid.style.opacity = "1";
+      grid.style.transform = "translateX(0px)";
+    });
+  });
 }
 
 function stepMusicPage(delta, totalPages = 1) {
@@ -1798,10 +1865,11 @@ function ensureMusicCarouselControls(musicGrid, totalPages = 1) {
   if (!navWrap) {
     navWrap = document.createElement("div");
     navWrap.id = "musicCarouselNav";
+    navWrap.className = "section-pager-controls";
     navWrap.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px";
     navWrap.innerHTML = `
-      <button type="button" id="musicNewsPrevBtn" aria-label="Matérias anteriores de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">‹</button>
-      <button type="button" id="musicNewsNextBtn" aria-label="Próximas matérias de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">›</button>
+      <button type="button" id="musicNewsPrevBtn" class="section-pager-arrow" aria-label="Matérias anteriores de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800;transition:transform 0.2s ease,background 0.2s ease">‹</button>
+      <button type="button" id="musicNewsNextBtn" class="section-pager-arrow" aria-label="Próximas matérias de Mundo da Música" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(234,88,12,0.35);background:#ffffff;color:#ea580c;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800;transition:transform 0.2s ease,background 0.2s ease">›</button>
     `;
     parent.insertBefore(navWrap, musicGrid);
   }
@@ -1830,10 +1898,11 @@ function ensureSportCarouselControls(sportGrid, totalPages = 1) {
   if (!navWrap) {
     navWrap = document.createElement("div");
     navWrap.id = "sportCarouselNav";
+    navWrap.className = "section-pager-controls";
     navWrap.style.cssText = "display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:10px";
     navWrap.innerHTML = `
-      <button type="button" id="sportNewsPrevBtn" aria-label="Matérias anteriores de Esportes no Radar" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(22,163,74,0.35);background:#ffffff;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">‹</button>
-      <button type="button" id="sportNewsNextBtn" aria-label="Próximas matérias de Esportes no Radar" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(22,163,74,0.35);background:#ffffff;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800">›</button>
+      <button type="button" id="sportNewsPrevBtn" class="section-pager-arrow" aria-label="Matérias anteriores de Esportes no Radar" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(22,163,74,0.35);background:#ffffff;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800;transition:transform 0.2s ease,background 0.2s ease">‹</button>
+      <button type="button" id="sportNewsNextBtn" class="section-pager-arrow" aria-label="Próximas matérias de Esportes no Radar" style="width:36px;height:36px;border-radius:999px;border:1px solid rgba(22,163,74,0.35);background:#ffffff;color:#16a34a;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800;transition:transform 0.2s ease,background 0.2s ease">›</button>
     `;
     parent.insertBefore(navWrap, sportGrid);
   }
