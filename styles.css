@@ -2266,59 +2266,140 @@ html.high-contrast .player-bar {
   overflow-y: auto;
 }
 
+/* =========================================================
+   GRADE COMPLETA (MODAL) — DESIGN REFINADO
+   ========================================================= */
 #scheduleModal .modal-box {
-  max-width: 760px;
-  padding: 28px 30px;
+  max-width: 820px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(5, 36, 162, 0.14);
+  box-shadow: 0 28px 70px rgba(3, 19, 88, 0.35);
+}
+
+#scheduleModal .modal-box > h2,
+#scheduleModal .modal-box > h3 {
+  padding: 24px 64px 20px 28px;
+  margin: 0;
+  background: linear-gradient(135deg, #031358 0%, #0524a2 55%, #1e37d9 100%);
+  color: #ffffff;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#scheduleModal .modal-close {
+  top: 18px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#scheduleModal .modal-close:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.06);
 }
 
 #fullScheduleModalList {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 18px;
+  padding: 22px 26px 26px;
+  margin: 0;
+  overflow-y: auto;
+  max-height: calc(88vh - 82px);
+  background: #f8faff;
 }
 
+/* Cada card de programa */
 #fullScheduleModalList > div {
+  position: relative;
   display: grid !important;
-  grid-template-columns: 118px minmax(0, 1fr) auto;
+  grid-template-columns: 124px minmax(0, 1fr) auto;
   align-items: center;
   gap: 20px;
-  padding: 16px 20px !important;
-  border-radius: 14px;
-  background: #f8faff;
+  padding: 18px 22px !important;
+  border-radius: 16px;
+  background: #ffffff;
   border: 1px solid #e2e8f0;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 #fullScheduleModalList > div:hover {
-  background: #f1f5ff;
-  border-color: #cbd5e1;
+  transform: translateY(-2px);
+  border-color: #93c5fd;
+  box-shadow: 0 10px 24px rgba(5, 36, 162, 0.1);
 }
 
+/* Destaque automático se o JS marcar o programa no ar */
+#fullScheduleModalList > div.is-live,
+#fullScheduleModalList > div.active,
+#fullScheduleModalList > div[data-live="true"] {
+  background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%);
+  border: 1.5px solid #ef3b3b;
+  box-shadow: 0 10px 26px rgba(239, 59, 59, 0.14);
+}
+
+/* Coluna 1: Horário em pílula */
 #fullScheduleModalList > div > *:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   white-space: nowrap;
+  font-family: var(--font-display);
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
+  letter-spacing: 0.02em;
   color: #0524a2;
   background: #eef2ff;
-  padding: 6px 10px;
-  border-radius: 8px;
+  border: 1px solid rgba(5, 36, 162, 0.14);
+  padding: 8px 12px;
+  border-radius: 10px;
   text-align: center;
 }
 
+/* Coluna 2: Título e descrição do programa */
 #fullScheduleModalList > div > *:nth-child(2) {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.86rem;
   line-height: 1.48;
+  color: #475569;
 }
 
+#fullScheduleModalList > div > *:nth-child(2) strong,
+#fullScheduleModalList > div > *:nth-child(2) h4,
+#fullScheduleModalList > div > *:nth-child(2) > *:first-child {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+/* Coluna 3: Badge do Locutor / Apresentador */
 #fullScheduleModalList > div > *:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
-  font-size: 0.78rem;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
   font-weight: 700;
-  color: #334155;
-  background: #ffffff;
+  color: #1e293b;
+  background: #f1f5f9;
   border: 1px solid #e2e8f0;
-  padding: 6px 12px;
+  padding: 7px 14px;
   border-radius: 999px;
   text-align: right;
   justify-self: end;
@@ -2330,6 +2411,10 @@ html.high-contrast .modal-box {
   border: 1px solid #262626;
 }
 
+html.high-contrast #fullScheduleModalList {
+  background: #050505;
+}
+
 html.high-contrast #fullScheduleModalList > div {
   background: #111827;
   border-color: #262626;
@@ -2337,12 +2422,23 @@ html.high-contrast #fullScheduleModalList > div {
 
 html.high-contrast #fullScheduleModalList > div:hover {
   background: #172033;
-  border-color: #374151;
+  border-color: #3b82f6;
 }
 
 html.high-contrast #fullScheduleModalList > div > *:first-child {
   color: #93c5fd;
   background: rgba(30, 55, 217, 0.25);
+  border-color: rgba(147, 197, 253, 0.25);
+}
+
+html.high-contrast #fullScheduleModalList > div > *:nth-child(2) {
+  color: #cbd5e1;
+}
+
+html.high-contrast #fullScheduleModalList > div > *:nth-child(2) strong,
+html.high-contrast #fullScheduleModalList > div > *:nth-child(2) h4,
+html.high-contrast #fullScheduleModalList > div > *:nth-child(2) > *:first-child {
+  color: #ffffff;
 }
 
 html.high-contrast #fullScheduleModalList > div > *:last-child {
@@ -2903,14 +2999,21 @@ html.dark .radar-about-freq,
 }
 
 @media (max-width: 640px) {
-  #scheduleModal .modal-box {
-    padding: 22px 16px;
+  #scheduleModal .modal-box > h2,
+  #scheduleModal .modal-box > h3 {
+    padding: 20px 56px 16px 18px;
+    font-size: 1.15rem;
+  }
+
+  #fullScheduleModalList {
+    padding: 16px;
+    gap: 10px;
   }
 
   #fullScheduleModalList > div {
     grid-template-columns: 1fr !important;
     gap: 10px;
-    padding: 14px 16px !important;
+    padding: 15px 16px !important;
   }
 
   #fullScheduleModalList > div > *:first-child,
