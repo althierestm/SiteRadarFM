@@ -250,6 +250,21 @@ html.high-contrast .site-header.solid {
   visibility: visible;
 }
 
+@keyframes heroContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-slide.active.is-entering .hero-content {
+  animation: heroContentIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .hero-bg {
   position: absolute;
   inset: 0;
@@ -344,12 +359,16 @@ html.high-contrast .site-header.solid {
   color: var(--royal-800);
 }
 
-/* Barras segmentadas de progresso do destaque */
 .hero-progress-track {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 62px;
+  z-index: 6;
+  width: min(92vw, 1180px);
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 18px;
   max-width: 460px;
 }
 
@@ -785,7 +804,6 @@ html.high-contrast .player-bar {
   border-color: var(--royal-600);
 }
 
-/* Mini player flutuante e barra inferior */
 .sticky-mini-player,
 .sticky-mini-player.visible,
 .sticky-mini-player.expanded,
@@ -2314,7 +2332,6 @@ html.high-contrast .article-reader-card {
   border-color: #262626;
 }
 
-/* Modal A Radar */
 #aboutModal {
   display: none;
 }
@@ -2710,6 +2727,11 @@ html.dark .radar-about-freq,
 @media (max-width: 768px) {
   body {
     padding-bottom: 84px;
+  }
+
+  .hero-progress-track {
+    bottom: 58px;
+    max-width: calc(100% - 40px);
   }
 
   .sticky-mini-player,
