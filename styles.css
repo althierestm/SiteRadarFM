@@ -99,7 +99,6 @@ section[id],
   padding: 0 20px;
 }
 
-/* Header */
 .site-header {
   position: fixed;
   top: 0;
@@ -203,7 +202,6 @@ html.high-contrast .site-header.solid {
   padding: 6px;
 }
 
-/* Hero Banner */
 .hero-section {
   position: relative;
   height: 560px;
@@ -320,7 +318,6 @@ html.high-contrast .site-header.solid {
   color: var(--royal-800);
 }
 
-/* Floating Player Bar */
 .player-bar-wrapper {
   position: relative;
   z-index: 30;
@@ -507,7 +504,6 @@ html.high-contrast .player-bar {
   color: var(--royal-800);
 }
 
-/* RDS Smart Marquee */
 .rds-marquee-box {
   position: relative;
   overflow: hidden;
@@ -550,7 +546,6 @@ html.high-contrast .player-bar {
   flex-shrink: 0;
 }
 
-/* Studio Live Tab / Section */
 .studio-live-section {
   display: none;
   margin-bottom: 34px;
@@ -723,7 +718,6 @@ html.high-contrast .player-bar {
   border-color: var(--royal-600);
 }
 
-/* Sticky Mini Player (Bottom Right) */
 .sticky-mini-player {
   position: fixed;
   right: 22px;
@@ -820,7 +814,59 @@ html.high-contrast .player-bar {
   flex-shrink: 0;
 }
 
-/* Sections Common */
+.sticky-mini-player.expanded {
+  width: min(460px, calc(100vw - 24px));
+  border-radius: 999px;
+  padding: 6px 12px 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sticky-mini-player.expanded .mini-cover-wrap,
+.sticky-mini-player.expanded .mini-bottom-bar {
+  display: none;
+}
+
+.mini-bar-expanded-row {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sticky-mini-player.expanded .mini-bar-expanded-row {
+  display: flex;
+}
+
+.mini-bar-cover {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.mini-bar-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.mini-bar-city {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: var(--royal-800);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mini-bar-vol {
+  width: 76px;
+  accent-color: var(--royal-800);
+  flex-shrink: 0;
+}
+
 .section-block {
   padding: 34px 0;
 }
@@ -897,7 +943,6 @@ html.high-contrast .player-bar {
   color: #ffffff;
 }
 
-/* Promos Strip */
 .promos-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -943,7 +988,6 @@ html.high-contrast .player-bar {
   line-height: 1.25;
 }
 
-/* Artists Row */
 .artists-track {
   display: flex;
   gap: 24px;
@@ -992,7 +1036,6 @@ html.high-contrast .player-bar {
   line-height: 1.25;
 }
 
-/* Latest News Asymmetric Grid */
 .news-asymmetric {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -1110,7 +1153,6 @@ html.high-contrast .player-bar {
   margin-top: 4px;
 }
 
-/* 4-Column News Grid (Mundo da Música & Institucional) */
 .news-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1143,7 +1185,6 @@ html.high-contrast .player-bar {
   color: var(--text-main);
 }
 
-/* Featured Music Video (Lançamento) */
 .launch-card {
   position: relative;
   border-radius: 22px;
@@ -1233,7 +1274,6 @@ html.high-contrast .player-bar {
   color: var(--royal-800);
 }
 
-/* Top Hits Ranking Carousel */
 .top-hits-track {
   display: flex;
   gap: 20px;
@@ -1502,7 +1542,6 @@ html.high-contrast .player-bar {
   color: var(--text-muted);
 }
 
-/* Ta no Feed (6 Vertical Cards) */
 .feed-header {
   display: flex;
   align-items: center;
@@ -1564,7 +1603,6 @@ html.high-contrast .player-bar {
   overflow: hidden;
 }
 
-/* App Promo Section */
 .app-promo-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1697,7 +1735,6 @@ html.high-contrast .player-bar {
   50% { height: 34px; }
 }
 
-/* Radar Maniacos Lead Band */
 .maniacos-band {
   background: var(--gradient-royal);
   color: #ffffff;
@@ -1771,7 +1808,6 @@ html.high-contrast .player-bar {
   opacity: 0.85;
 }
 
-/* Institutional Footer */
 .site-footer {
   background: var(--gradient-footer);
   color: #ffffff;
@@ -1905,7 +1941,6 @@ html.high-contrast .player-bar {
   gap: 12px;
 }
 
-/* Modals & Overlays */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1981,7 +2016,6 @@ html.high-contrast .modal-box {
   accent-color: var(--royal-800);
 }
 
-/* Article Detail & Inline Reader */
 .article-page-wrap {
   padding-top: 112px;
   padding-bottom: 64px;
@@ -2065,7 +2099,6 @@ html.high-contrast .article-reader-card {
   border-color: #262626;
 }
 
-/* Toast Notification */
 .toast-msg {
   position: fixed;
   bottom: 24px;
@@ -2089,7 +2122,6 @@ html.high-contrast .article-reader-card {
   transform: translateX(-50%) translateY(0);
 }
 
-/* Responsive */
 @media (max-width: 1080px) {
   .main-nav { display: none; }
   .mobile-menu-btn { display: inline-flex; }
@@ -2132,6 +2164,28 @@ html.high-contrast .article-reader-card {
   .hit-card { flex: 0 0 100%; }
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
   .on-air-card { flex-direction: column; text-align: center; }
-  .sticky-mini-player { width: 136px; right: 12px; bottom: 12px; }
+  .sticky-mini-player {
+    width: auto;
+    max-width: calc(100vw - 20px);
+    right: 10px;
+    bottom: 10px;
+    border-radius: 999px;
+    padding: 4px 10px 4px 5px;
+  }
+  .sticky-mini-player .mini-cover-wrap {
+    display: none;
+  }
+  .sticky-mini-player .mini-bottom-bar {
+    padding: 0;
+    gap: 8px;
+    background: transparent;
+  }
+  .sticky-mini-player .mini-play-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .sticky-mini-player.expanded .mini-bar-vol {
+    display: none;
+  }
   .article-reader-card { padding: 20px 18px; }
 }
