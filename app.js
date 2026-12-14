@@ -273,9 +273,14 @@ function getCategoryTheme(item, labelOverride = "") {
   return CATEGORY_COLORS.geral;
 }
 
+function getFallbackImageSrc() {
+  return state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl || "";
+}
+
 function getSafeImageUrl(rawUrl) {
+  const fallback = getFallbackImageSrc();
   const clean = String(rawUrl || "").trim();
-  if (!clean) return state.settings.logoUrl || "";
+  if (!clean) return fallback;
   if (clean.startsWith("http://") && window.location.protocol === "https:") {
     return clean.replace(/^http:\/\//i, "https://");
   }
@@ -283,7 +288,8 @@ function getSafeImageUrl(rawUrl) {
 }
 
 function getFallbackLogoAttr() {
-  const fallback = (state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl || "").replace(/"/g, "&quot;");
+  const fallback = getFallbackImageSrc().replace(/"/g, "&quot;");
+  if (!fallback) return "";
   return `onerror="if(this.dataset.fbApplied)return;this.dataset.fbApplied='1';this.src='${fallback}'"`;
 }
 
@@ -341,7 +347,7 @@ function syncLockScreenMediaSession() {
     songAndArtistLine = state.settings.stationName || "Radar FM 87.9";
   }
 
-  const coverUrl = getSafeImageUrl(state.currentTrack?.cover || state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl);
+  const coverUrl = getSafeImageUrl(state.currentTrack?.cover || getFallbackImageSrc());
   const mimeType = guessArtworkMimeType(coverUrl);
   const artworkList = coverUrl
     ? [
@@ -559,8 +565,7 @@ function isTopPlayerPastViewport() {
     return window.scrollY > 360;
   }
 
-  const headerOffset = getHeaderOffset();
-  return rect.bottom <= headerOffset;
+  return rect.bottom <= getHeaderOffset();
 }
 
 function ensureTopPlayerVisibleOnMobile() {
@@ -733,7 +738,7 @@ async function fetchTrackArtwork(query) {
       return data.results[0].artworkUrl100.replace("100x100", "600x600");
     }
   } catch (e) {}
-  return state.settings.logoUrl;
+  return getFallbackImageSrc();
 }
 
 function syncVoteButtonsForCurrentTrack() {
@@ -1270,7 +1275,7 @@ function parseRssJsonItems(items, options = {}) {
       entry.thumbnail ||
       entry.enclosure?.link ||
       extractFirstImageFromHtml(rawHtml) ||
-      state.settings.logoUrl;
+      getFallbackImageSrc();
 
     const authorName = (entry.author || defaultSourceLabel || "Redação Radar").trim();
     const dateLabel = pubDateRaw ? formatFixedBrasiliaDate(createdAt) : defaultSourceLabel;
@@ -1345,7 +1350,7 @@ function parseRssItems(xmlText, options = {}) {
     const image =
       mediaNode?.getAttribute("url") ||
       extractFirstImageFromHtml(rawDesc) ||
-      state.settings.logoUrl;
+      getFallbackImageSrc();
 
     const authorName = (
       node.querySelector("author > name, author, creator")?.textContent ||
@@ -1766,7 +1771,7 @@ function renderArticleReader(articleId, shouldScroll = true) {
     coverEl.src = getSafeImageUrl(item.image);
     coverEl.onerror = () => {
       coverEl.onerror = null;
-      coverEl.src = state.settings.logoUrl || RADAR_CONFIG.defaultSettings.logoUrl;
+      coverEl.src = getFallbackImageSrc();
     };
     coverEl.alt = item.title || "";
     bindNaturalAspectRatio(coverEl);
@@ -2118,7 +2123,8 @@ function renderLaunch() {
 }
 
 function playTopHitInLaunch(hitIndex) {
-  const list = [...state.topHits].sort((a, b) => (a.position || 0) - (b.position || 0));
+  const rawList = Array.isArray(state.topHits) && state.topHits.length ? state.topHits : (FALLBACK_CONTENT.topHits || []);
+  const list = [...rawList].sort((a, b) => (a.position || 0) - (b.position || 0));
   const hit = list[hitIndex];
   if (!hit) return;
 
@@ -2308,13 +2314,14 @@ function renderFeed() {
 
 function applySettingsToDom() {
   const s = state.settings;
+  const fallbackLogo = getFallbackImageSrc();
   ["headerLogo", "rdsCover", "miniCover", "miniBarCover", "modalCover"].forEach(id => {
     const el = document.getElementById(id);
-    if (el && s.logoUrl) el.src = s.logoUrl;
+    if (el && (s.logoUrl || fallbackLogo)) el.src = s.logoUrl || fallbackLogo;
   });
 
-  if (!lastRdsString && s.logoUrl) {
-    state.currentTrack.cover = s.logoUrl;
+  if (!lastRdsString && (s.logoUrl || fallbackLogo)) {
+    state.currentTrack.cover = s.logoUrl || fallbackLogo;
   }
 
   const footerLogoEl = document.getElementById("footerLogo");
@@ -2324,7 +2331,7 @@ function applySettingsToDom() {
 
   const watermarkEl = document.getElementById("radarStudioWatermark");
   if (watermarkEl && typeof RADAR_STUDIO_CONFIG !== "undefined") {
-    watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl || s.logoUrl;
+    watermarkEl.src = RADAR_STUDIO_CONFIG.watermarkLogoUrl || s.logoUrl || fallbackLogo;
   }
 
   const setText = (id, val) => {
@@ -2430,35 +2437,44 @@ function runSearch(term) {
 }
 
 function bindFirestoreRealtime() {
-  db.collection("site_data").doc("settings").onSnapshot(doc => {
-    if (doc.exists) {
-      state.settings = { ...state.settings, ...doc.data() };
-      applySettingsToDom();
-      initRdsStream();
-      fetchRssNews();
-      fetchMusicRssNews();
-      fetchSportRssNews();
-    }
-  });
-
-  db.collection("site_data").doc("launch").onSnapshot(doc => {
-    if (doc.exists) {
-      const data = doc.data();
-      if (data && (data.title || data.image || data.youtubeUrl)) {
-        state.launch = { ...state.launch, ...data };
-        renderLaunch();
+  db.collection("site_data").doc("settings").onSnapshot(
+    doc => {
+      if (doc.exists) {
+        state.settings = { ...state.settings, ...doc.data() };
+        applySettingsToDom();
+        initRdsStream();
+        fetchRssNews();
+        fetchMusicRssNews();
+        fetchSportRssNews();
       }
-    }
-  });
+    },
+    () => {}
+  );
 
-  db.collection("track_votes").onSnapshot(snap => {
-    const map = {};
-    snap.docs.forEach(d => {
-      map[d.id] = { id: d.id, ...d.data() };
-    });
-    state.trackStats = map;
-    syncVoteButtonsForCurrentTrack();
-  });
+  db.collection("site_data").doc("launch").onSnapshot(
+    doc => {
+      if (doc.exists) {
+        const data = doc.data();
+        if (data && (data.title || data.image || data.youtubeUrl)) {
+          state.launch = { ...state.launch, ...data };
+          renderLaunch();
+        }
+      }
+    },
+    () => {}
+  );
+
+  db.collection("track_votes").onSnapshot(
+    snap => {
+      const map = {};
+      snap.docs.forEach(d => {
+        map[d.id] = { id: d.id, ...d.data() };
+      });
+      state.trackStats = map;
+      syncVoteButtonsForCurrentTrack();
+    },
+    () => {}
+  );
 
   const collections = [
     ["banners", "banners", () => renderBanners()],
@@ -2474,16 +2490,20 @@ function bindFirestoreRealtime() {
   ];
 
   collections.forEach(([colName, stateKey, renderFn]) => {
-    db.collection(colName).onSnapshot(snap => {
-      if (!snap.empty) {
-        const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d && (d.title || d.image || d.name));
-        state[stateKey] = docsData;
-        renderFn();
-      } else {
-        state[stateKey] = [];
-        renderFn();
-      }
-    });
+    db.collection(colName).onSnapshot(
+      snap => {
+        if (!snap.empty) {
+          const docsData = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .filter(d => d && (d.title || d.image || d.name));
+          if (docsData.length) {
+            state[stateKey] = docsData;
+            renderFn();
+          }
+        }
+      },
+      () => {}
+    );
   });
 }
 
@@ -2696,43 +2716,3 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
-```[cite: 15]
-
-Se também houver uma regra `@media (max-width: 768px)` no seu `styles.css` escondendo o player abaixo do banner (`display: none`), mantenha este trecho no final do `styles.css` (ou dentro do `<style>` do `index.html`) para garantir que o CSS externo não volte a ocultá-lo:
-
-```css
-@media (max-width: 768px) {
-  #playerBarAnchor,
-  .player-bar-wrapper,
-  .player-bar,
-  .main-player-bar,
-  .hero-player-bar {
-    display: block !important;
-  }
-
-  .sticky-mini-player,
-  .sticky-mini-player.expanded,
-  .sticky-mini-player.mobile-fixed-bar {
-    position: fixed !important;
-    left: 10px !important;
-    right: 10px !important;
-    bottom: 10px !important;
-    transform: translateY(140%) !important;
-    width: auto !important;
-    max-width: none !important;
-    z-index: 980 !important;
-    display: flex !important;
-    opacity: 0 !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-
-  .sticky-mini-player.visible,
-  .sticky-mini-player.visible.expanded,
-  .sticky-mini-player.visible.mobile-fixed-bar {
-    transform: none !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-  }
-}
