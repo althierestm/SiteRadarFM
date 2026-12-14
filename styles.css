@@ -41,6 +41,26 @@ html.high-contrast {
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: #1e37d9 rgba(5, 36, 162, 0.1);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(5, 36, 162, 0.08);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #2563eb 0%, #0524a2 100%);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #1e37d9 0%, #031358 100%);
 }
 
 input,
@@ -244,6 +264,11 @@ html.high-contrast .site-header.solid {
   background: linear-gradient(90deg, rgba(3, 19, 88, 0.88) 0%, rgba(5, 36, 162, 0.45) 55%, rgba(5, 36, 162, 0.2) 100%);
 }
 
+.hero-slide--clean .hero-overlay,
+.hero-slide--clean .hero-content {
+  display: none;
+}
+
 .hero-content {
   position: relative;
   z-index: 2;
@@ -278,6 +303,30 @@ html.high-contrast .site-header.solid {
   flex-wrap: wrap;
 }
 
+.hero-fixed-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 66px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.hero-fixed-controls .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.hero-fixed-controls .hero-actions,
+.hero-fixed-controls .hero-arrows-group {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .btn-royal-pill {
   display: inline-flex;
   align-items: center;
@@ -305,7 +354,8 @@ html.high-contrast .site-header.solid {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  background: rgba(3, 19, 88, 0.55);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -1157,6 +1207,7 @@ html.high-contrast .player-bar {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 22px;
+  transition: opacity 0.32s ease, transform 0.32s ease;
 }
 
 .news-card-std {
@@ -1395,10 +1446,10 @@ html.high-contrast .player-bar {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    #60a5fa 0%,
-    #2563eb calc(var(--host-progress) * 0.45),
-    #0524a2 calc(var(--host-progress) * 0.8),
-    #ef3b3b var(--host-progress),
+    #93c5fd 0%,
+    #3b82f6 calc(var(--host-progress) * 0.4),
+    #1e37d9 calc(var(--host-progress) * 0.75),
+    #031358 var(--host-progress),
     transparent var(--host-progress),
     transparent 100%
   );
@@ -1826,13 +1877,13 @@ html.high-contrast .player-bar {
 
 .footer-logo,
 .footer-logo-clean {
-  width: 112px;
+  width: 148px;
   height: auto;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   object-fit: contain;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .footer-nav-col {
@@ -2140,6 +2191,7 @@ html.high-contrast .article-reader-card {
 
 @media (max-width: 680px) {
   .hero-section { height: 480px; }
+  .hero-fixed-controls { bottom: 56px; }
   .player-bar { flex-direction: column; align-items: stretch; text-align: center; }
   .station-badge-box, .weather-widget, .player-center-control { justify-content: center; }
   .now-playing-box {
