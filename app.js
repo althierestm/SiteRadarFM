@@ -35,8 +35,8 @@ const state = {
   miniExpanded: false,
   currentProgramTitle: "Programação Radar FM",
   currentTrack: {
-    artist: "RADAR FM 87.9",
-    title: "A RÁDIO DE MURIAÉ",
+    artist: "RADAR 87.9FM",
+    title: "Sempre no Seu Radar",
     cover: RADAR_CONFIG.defaultSettings.logoUrl
   },
   trackStats: {},
@@ -44,6 +44,9 @@ const state = {
   activeArticleId: null,
   userLocation: null
 };
+
+const GEO_CACHE_KEY = "radar_geo_cache_v1";
+const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const CATEGORY_COLORS = {
   esporte: {
@@ -82,6 +85,54 @@ function normalizeUf(rawState = "", isoCode = "") {
   const key = String(rawState || "").trim().toLowerCase();
   if (STATE_NAME_TO_UF[key]) return STATE_NAME_TO_UF[key];
   return String(rawState || "").trim().toUpperCase().slice(0, 2) || "MG";
+}
+
+function loadCachedLocation() {
+  try {
+    const raw = localStorage.getItem(GEO_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.savedAt || (Date.now() - Number(parsed.savedAt)) > GEO_CACHE_TTL_MS) {
+      localStorage.removeItem(GEO_CACHE_KEY);
+      return null;
+    }
+    if (!parsed.city && !parsed.uf) return null;
+    return {
+      city: parsed.city || "Muriaé",
+      uf: parsed.uf || "MG",
+      country: parsed.country || "Brasil",
+      countryCode: parsed.countryCode || "BR",
+      lat: parsed.lat,
+      lon: parsed.lon
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveCachedLocation(loc) {
+  if (!loc) return;
+  try {
+    localStorage.setItem(GEO_CACHE_KEY, JSON.stringify({
+      city: loc.city || "Muriaé",
+      uf: loc.uf || "MG",
+      country: loc.country || "Brasil",
+      countryCode: loc.countryCode || "BR",
+      lat: loc.lat,
+      lon: loc.lon,
+      savedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function applyLocationToDom(loc) {
+  if (!loc) return;
+  const stateEl = document.getElementById("barState");
+  const cityEl = document.getElementById("barCityFreq");
+  const miniBarCityEl = document.getElementById("miniBarCity");
+  if (stateEl && loc.uf) stateEl.textContent = loc.uf;
+  if (cityEl && loc.city) cityEl.textContent = loc.city.toUpperCase();
+  if (miniBarCityEl && loc.city) miniBarCityEl.textContent = loc.city.toUpperCase();
 }
 
 function isSportArticleItem(item) {
@@ -656,7 +707,7 @@ async function reverseGeocodeListener(lat, lon) {
     const countryCode = (addr.country_code || "BR").toUpperCase();
 
     if (city || uf) {
-      state.userLocation = {
+      const resolvedLoc = {
         city: city || "Muriaé",
         uf: uf || "MG",
         country,
@@ -664,23 +715,15 @@ async function reverseGeocodeListener(lat, lon) {
         lat,
         lon
       };
-      const stateEl = document.getElementById("barState");
-      const cityEl = document.getElementById("barCityFreq");
-      const miniBarCityEl = document.getElementById("miniBarCity");
-      if (stateEl && state.userLocation.uf) stateEl.textContent = state.userLocation.uf;
-      if (cityEl && state.userLocation.city) cityEl.textContent = state.userLocation.city.toUpperCase();
-      if (miniBarCityEl && state.userLocation.city) miniBarCityEl.textContent = state.userLocation.city.toUpperCase();
+      state.userLocation = resolvedLoc;
+      saveCachedLocation(resolvedLoc);
+      applyLocationToDom(resolvedLoc);
     }
   } catch (e) {}
 }
 
-function initListenerLocationAndWeather() {
-  const fallbackLat = state.settings.latitude;
-  const fallbackLon = state.settings.longitude;
-  fetchWeatherByCoords(fallbackLat, fallbackLon);
-
+function requestFreshGeolocation(fallbackLat, fallbackLon) {
   if (!navigator.geolocation) return;
-
   navigator.geolocation.getCurrentPosition(
     async pos => {
       const lat = pos.coords.latitude;
@@ -693,8 +736,41 @@ function initListenerLocationAndWeather() {
     () => {
       fetchWeatherByCoords(fallbackLat, fallbackLon);
     },
-    { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 }
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 3600000 }
   );
+}
+
+async function initListenerLocationAndWeather() {
+  const cached = loadCachedLocation();
+  if (cached) {
+    state.userLocation = cached;
+    applyLocationToDom(cached);
+  }
+
+  const fallbackLat = (cached && typeof cached.lat === "number") ? cached.lat : state.settings.latitude;
+  const fallbackLon = (cached && typeof cached.lon === "number") ? cached.lon : state.settings.longitude;
+  fetchWeatherByCoords(fallbackLat, fallbackLon);
+
+  if (!navigator.geolocation) return;
+
+  if (navigator.permissions && typeof navigator.permissions.query === "function") {
+    try {
+      const status = await navigator.permissions.query({ name: "geolocation" });
+      if (status.state === "denied") return;
+      if (status.state === "granted") {
+        requestFreshGeolocation(fallbackLat, fallbackLon);
+        return;
+      }
+      if (!cached) {
+        requestFreshGeolocation(fallbackLat, fallbackLon);
+      }
+      return;
+    } catch (e) {}
+  }
+
+  if (!cached) {
+    requestFreshGeolocation(fallbackLat, fallbackLon);
+  }
 }
 
 async function voteCurrentTrack(type) {
@@ -2186,6 +2262,11 @@ function bindFirestoreRealtime() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const cachedLoc = loadCachedLocation();
+  if (cachedLoc) {
+    state.userLocation = cachedLoc;
+  }
+
   initLockScreenMediaSessionHandlers();
   applySettingsToDom();
   renderBanners();
