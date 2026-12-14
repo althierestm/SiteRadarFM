@@ -2266,10 +2266,89 @@ html.high-contrast .player-bar {
   overflow-y: auto;
 }
 
+#scheduleModal .modal-box {
+  max-width: 760px;
+  padding: 28px 30px;
+}
+
+#fullScheduleModalList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+#fullScheduleModalList > div {
+  display: grid !important;
+  grid-template-columns: 118px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px !important;
+  border-radius: 14px;
+  background: #f8faff;
+  border: 1px solid #e2e8f0;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+#fullScheduleModalList > div:hover {
+  background: #f1f5ff;
+  border-color: #cbd5e1;
+}
+
+#fullScheduleModalList > div > *:first-child {
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #0524a2;
+  background: #eef2ff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+#fullScheduleModalList > div > *:nth-child(2) {
+  min-width: 0;
+  line-height: 1.48;
+}
+
+#fullScheduleModalList > div > *:last-child {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  text-align: right;
+  justify-self: end;
+}
+
 html.high-contrast .modal-box {
   background: #0b0b0b;
   color: #ffffff;
   border: 1px solid #262626;
+}
+
+html.high-contrast #fullScheduleModalList > div {
+  background: #111827;
+  border-color: #262626;
+}
+
+html.high-contrast #fullScheduleModalList > div:hover {
+  background: #172033;
+  border-color: #374151;
+}
+
+html.high-contrast #fullScheduleModalList > div > *:first-child {
+  color: #93c5fd;
+  background: rgba(30, 55, 217, 0.25);
+}
+
+html.high-contrast #fullScheduleModalList > div > *:last-child {
+  color: #f3f4f6;
+  background: #0b0b0b;
+  border-color: #374151;
 }
 
 .modal-close {
@@ -2821,6 +2900,24 @@ html.dark .radar-about-freq,
     bottom: 84px;
   }
   .article-reader-card { padding: 20px 18px; }
+}
+
+@media (max-width: 640px) {
+  #scheduleModal .modal-box {
+    padding: 22px 16px;
+  }
+
+  #fullScheduleModalList > div {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+    padding: 14px 16px !important;
+  }
+
+  #fullScheduleModalList > div > *:first-child,
+  #fullScheduleModalList > div > *:last-child {
+    justify-self: start;
+    width: fit-content;
+  }
 }
 
 @media (max-width: 600px) {
