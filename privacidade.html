@@ -2,669 +2,104 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Política de Privacidade — Radar FM 87.9</title>
-  <meta name="description" content="Política de Privacidade do Grupo Radar FM 87.9, Radar TV e Limeira News — RadarFM.net.">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
-  <link rel="apple-touch-icon" sizes="512x512" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
-  <meta name="theme-color" content="#0524a2">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Programação Completa — Radar FM 87.9 | Muriaé - MG</title>
+  <meta name="description" content="Grade completa de programação e locutores da Rádio Radar FM 87.9 de Muriaé - MG.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --radar-blue: #0524a2;
-      --radar-blue-dark: #071968;
-      --radar-red: #e63228;
-      --bg-page: #f4f6fb;
-      --surface: #ffffff;
-      --text-main: #0f172a;
-      --text-body: #334155;
-      --text-muted: #64748b;
-      --border: #e2e8f0;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: 'Inter', sans-serif;
-      background: var(--bg-page);
-      color: var(--text-main);
-      line-height: 1.7;
-    }
-
-    /* Topo + Player da Rádio */
-    .top-player-header {
-      background: linear-gradient(135deg, var(--radar-blue) 0%, var(--radar-blue-dark) 100%);
-      color: #ffffff;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      box-shadow: 0 6px 24px rgba(5, 36, 162, 0.22);
-    }
-    .top-player-inner {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .brand-link {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: #ffffff;
-    }
-    .brand-link img {
-      width: 46px;
-      height: 46px;
-      border-radius: 10px;
-      object-fit: cover;
-      background: #fff;
-    }
-    .brand-link strong {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 1.05rem;
-      font-weight: 800;
-      display: block;
-      line-height: 1.1;
-    }
-    .brand-link span {
-      font-size: 0.75rem;
-      opacity: 0.85;
-    }
-
-    .mini-radio-bar {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 8px 14px;
-      border-radius: 999px;
-    }
-    .live-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #ff4d4d;
-      box-shadow: 0 0 0 4px rgba(255, 77, 77, 0.25);
-      flex-shrink: 0;
-    }
-    .radio-bar-info {
-      font-size: 0.8rem;
-      line-height: 1.25;
-    }
-    .radio-bar-info strong {
-      display: block;
-      font-weight: 700;
-    }
-    .radio-bar-info span {
-      font-size: 0.72rem;
-      opacity: 0.85;
-    }
-    .btn-play-top {
-      background: var(--radar-red);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      padding: 8px 16px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.15s, background 0.2s;
-      white-space: nowrap;
-    }
-    .btn-play-top:hover {
-      background: #c9261d;
-      transform: scale(1.02);
-    }
-    .btn-back-home {
-      color: #ffffff;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 600;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      transition: background 0.2s;
-    }
-    .btn-back-home:hover {
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    /* Área de Matéria (carrega do player para baixo) */
-    .article-shell {
-      max-width: 920px;
-      margin: 34px auto 60px;
-      padding: 0 18px;
-    }
-    .breadcrumb {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .breadcrumb a {
-      color: var(--radar-blue);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .article-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 40px 44px;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
-    }
-    .article-tag {
-      display: inline-block;
-      background: #eef2ff;
-      color: var(--radar-blue);
-      font-size: 0.74rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 14px;
-    }
-    .article-title {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 2.05rem;
-      font-weight: 800;
-      line-height: 1.2;
-      color: var(--text-main);
-      margin-bottom: 10px;
-    }
-    .article-meta {
-      font-size: 0.84rem;
-      color: var(--text-muted);
-      padding-bottom: 22px;
-      margin-bottom: 26px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .lead-box {
-      background: #f8fafc;
-      border-left: 4px solid var(--radar-blue);
-      padding: 18px 20px;
-      border-radius: 0 10px 10px 0;
-      margin-bottom: 28px;
-      color: var(--text-body);
-      font-size: 0.96rem;
-    }
-    .lead-box p + p { margin-top: 10px; }
-
-    .policy-section {
-      margin-top: 30px;
-      padding-top: 24px;
-      border-top: 1px solid #f1f5f9;
-    }
-    .policy-section:first-of-type {
-      border-top: none;
-      padding-top: 0;
-    }
-    .policy-section h2 {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 1.22rem;
-      font-weight: 800;
-      color: var(--radar-blue);
-      margin-bottom: 12px;
-    }
-    .policy-section h3 {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 1.02rem;
-      font-weight: 700;
-      color: var(--text-main);
-      margin: 18px 0 8px;
-    }
-    .policy-section p {
-      color: var(--text-body);
-      font-size: 0.96rem;
-      margin-bottom: 12px;
-    }
-    .policy-section ul {
-      margin: 8px 0 14px 22px;
-      color: var(--text-body);
-      font-size: 0.95rem;
-    }
-    .policy-section li {
-      margin-bottom: 6px;
-    }
-    .info-highlight {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 20px;
-      margin: 14px 0;
-      font-size: 0.93rem;
-      color: var(--text-main);
-    }
-
-    /* Rodapé Padrão Radar FM */
-    .site-footer {
-      background: var(--radar-blue-dark);
-      color: #ffffff;
-      padding: 44px 20px 26px;
-    }
-    .footer-inner {
-      max-width: 1180px;
-      margin: 0 auto;
-    }
-    .footer-grid {
-      display: grid;
-      grid-template-columns: 1.1fr 1fr 1fr;
-      gap: 32px;
-      padding-bottom: 30px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-    }
-    .footer-logo {
-      width: 110px;
-      margin-bottom: 16px;
-      display: block;
-      border-radius: 10px;
-    }
-    .footer-nav {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .footer-nav a {
-      color: #ffffff;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      opacity: 0.9;
-    }
-    .footer-nav a:hover { opacity: 1; text-decoration: underline; }
-    .footer-col h4 {
-      font-size: 0.88rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .footer-col p {
-      font-size: 0.82rem;
-      opacity: 0.86;
-      margin-bottom: 12px;
-      line-height: 1.5;
-    }
-    .footer-bottom {
-      padding-top: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      font-size: 0.78rem;
-      opacity: 0.88;
-    }
-    .footer-bottom a {
-      color: #ffffff;
-      text-decoration: underline;
-      font-weight: 600;
-    }
-
-    @media (max-width: 768px) {
-      .article-card { padding: 26px 20px; }
-      .article-title { font-size: 1.55rem; }
-      .footer-grid { grid-template-columns: 1fr; gap: 24px; }
-    }
-  </style>
+  <link rel="stylesheet" href="programacao.css">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png">
+  <meta name="theme-color" content="#0524a2">
 </head>
 <body>
-
-  <!-- Cabeçalho com Player Ao Vivo -->
-  <header class="top-player-header">
-    <div class="top-player-inner">
-      <a href="index.html" class="brand-link">
-        <img src="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png" alt="Radar FM 87.9">
-        <div>
-          <strong>RADAR FM 87.9</strong>
-          <span>Muriaé - MG • Ao Vivo</span>
-        </div>
+  <header class="prog-header">
+    <div class="container prog-header-inner">
+      <a href="index.html" class="prog-brand" aria-label="Radar FM 87.9">
+        <img src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM 87.9">
+        <span class="prog-brand-tag">87.9 FM • Muriaé</span>
       </a>
 
-      <div class="mini-radio-bar">
-        <span class="live-dot"></span>
-        <div class="radio-bar-info">
-          <strong>Radar FM 87.9 — Ao Vivo</strong>
-          <span id="playerStatusText">Clique para ouvir a programação</span>
-        </div>
-        <button type="button" class="btn-play-top" id="toggleStreamBtn">OUÇA AO VIVO</button>
-        <audio id="radarAudioStream" preload="none" src="https://stream.zeno.fm/yn65fsaurfhvv"></audio>
+      <div class="prog-header-actions">
+        <button type="button" class="prog-tool-btn" id="fontPlusBtn" title="Aumentar fonte">A+</button>
+        <button type="button" class="prog-tool-btn" id="fontMinusBtn" title="Diminuir fonte">A-</button>
+        <button type="button" class="prog-tool-btn" id="contrastBtn" title="Alto contraste" aria-label="Alto contraste">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18V3z" fill="currentColor"/></svg>
+        </button>
+        <a href="index.html" class="prog-back-btn">Voltar ao Portal</a>
       </div>
-
-      <a href="index.html" class="btn-back-home">← Voltar ao Portal</a>
     </div>
   </header>
 
-  <!-- Conteúdo da Matéria / Documento (carrega do player para baixo) -->
-  <main class="article-shell">
-    <nav class="breadcrumb" aria-label="Navegação">
-      <a href="index.html">Início</a>
-      <span>/</span>
-      <span>Institucional</span>
-      <span>/</span>
-      <span>Política de Privacidade</span>
-    </nav>
+  <section class="on-air-strip" aria-label="Programa no ar agora">
+    <div class="container">
+      <div class="on-air-card">
+        <div class="on-air-avatar-wrap">
+          <img id="onAirAvatar" class="on-air-avatar" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="No ar na Radar FM 87.9">
+          <span id="onAirPill" class="on-air-badge">No ar</span>
+        </div>
 
-    <article class="article-card">
-      <span class="article-tag">Institucional &amp; Transparência</span>
-      <h1 class="article-title">Política de Privacidade</h1>
-      <p class="article-meta">Última atualização: 14 de dezembro de 2026 • Grupo Radar FM (RadarFM.net)</p>
+        <div class="on-air-info">
+          <div class="on-air-kicker">
+            <span class="live-dot"></span>
+            <span id="onAirStatusLabel">Ao vivo em Muriaé e região</span>
+          </div>
+          <h1 id="onAirTitle" class="on-air-title">Acorda Muriaé</h1>
+          <p id="onAirHost" class="on-air-host">com Samuel</p>
+          <p id="onAirDesc" class="on-air-desc">As primeiras notícias do dia, trânsito, previsão do tempo, participação dos ouvintes e os hits que embalam a manhã.</p>
+        </div>
 
-      <div class="lead-box">
-        <p>A privacidade de quem acessa e acompanha o Grupo Radar FM é importante para nós. Esta Política de Privacidade apresenta, de forma clara, quais informações podem ser coletadas durante a utilização do <strong>RadarFM.net</strong>, para quais finalidades elas podem ser utilizadas e quais são os direitos dos usuários.</p>
-        <p>O Grupo Radar FM reúne iniciativas de comunicação e produção de conteúdo, incluindo a <strong>Radar FM 87.9</strong>, <strong>Radar TV</strong> e <strong>Limeira News</strong>.</p>
-        <p>Ao utilizar o RadarFM.net, o usuário declara estar ciente das práticas descritas nesta Política.</p>
+        <div class="on-air-side">
+          <span id="onAirTime" class="on-air-time-pill">06h00 às 09h00</span>
+          <div id="onAirNext" class="on-air-next">A seguir: <strong>Manhã Total Radar</strong></div>
+        </div>
       </div>
+    </div>
+  </section>
 
-      <section class="policy-section">
-        <h2>1. Quem somos</h2>
-        <p>O responsável pelo tratamento das informações relacionadas ao RadarFM.net é:</p>
-        <div class="info-highlight">
-          <strong>Grupo Radar FM 87.9 – Radar TV – Limeira News</strong><br>
-          CNPJ: 60.433.298/0001-55<br>
-          Endereço: Rua Francisca Madalena, 460, João XXIII, Muriaé – MG, Brasil.
+  <main class="schedule-main">
+    <div class="container schedule-layout">
+      <section class="section-card" aria-label="Grade de programação">
+        <div class="schedule-head">
+          <div>
+            <h2 class="section-heading">Programação</h2>
+            <p id="daySubtitle" class="section-subtitle">Segunda-feira • Grade ao vivo</p>
+          </div>
         </div>
-        <p>O Grupo Radar FM atua na produção e divulgação de conteúdo radiofônico, jornalístico e audiovisual, além da realização de ações, promoções e iniciativas de comunicação.</p>
-        <p>Atualmente, não há um encarregado de proteção de dados formalmente designado. As solicitações relacionadas à privacidade podem ser encaminhadas diretamente pelos canais oficiais de contato do Grupo Radar FM.</p>
-      </section>
 
-      <section class="policy-section">
-        <h2>2. Onde esta Política se aplica</h2>
-        <p>Esta Política se aplica ao RadarFM.net e às funcionalidades disponibilizadas diretamente pelo site.</p>
-        <p>O site também pode apresentar links, conteúdos incorporados ou direcionamentos para plataformas de terceiros, como WhatsApp, Instagram, YouTube e outros serviços.</p>
-        <p>Ao utilizar essas plataformas, o usuário também estará sujeito às respectivas políticas de privacidade e termos de uso dessas empresas.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>3. Informações que podemos coletar</h2>
-        <p>As informações tratadas dependem da forma como o usuário utiliza o RadarFM.net.</p>
-
-        <h3>3.1. Informações fornecidas diretamente pelo usuário</h3>
-        <p>Quando o usuário utiliza o formulário ou entra em contato com a Radar FM, podemos receber:</p>
-        <ul>
-          <li>endereço de e-mail;</li>
-          <li>número de WhatsApp;</li>
-          <li>informações contidas na mensagem enviada;</li>
-          <li>dados fornecidos voluntariamente pelo usuário durante uma comunicação.</li>
-        </ul>
-        <p>Essas informações são utilizadas para possibilitar o contato e atender à finalidade para a qual foram fornecidas.</p>
-
-        <h3>3.2. Informações relacionadas à navegação</h3>
-        <p>Algumas informações técnicas podem ser registradas automaticamente durante a utilização do site, como:</p>
-        <ul>
-          <li>endereço IP;</li>
-          <li>tipo de dispositivo;</li>
-          <li>sistema operacional;</li>
-          <li>navegador utilizado;</li>
-          <li>data e horário de acesso;</li>
-          <li>páginas ou conteúdos acessados;</li>
-          <li>informações técnicas relacionadas ao funcionamento do site;</li>
-          <li>informações relacionadas à utilização do player da rádio.</li>
-        </ul>
-        <p>Esses dados podem ser utilizados para segurança, funcionamento, manutenção e melhoria da plataforma.</p>
-
-        <h3>3.3. Dados de localização</h3>
-        <p>Determinadas funcionalidades do RadarFM.net podem solicitar ou utilizar informações relacionadas à localização do usuário.</p>
-        <p>A localização pode ser utilizada, por exemplo, para oferecer conteúdos, informações ou funcionalidades que dependam da região em que o usuário se encontra.</p>
-        <p>Quando a localização depender de uma permissão do dispositivo ou navegador, o usuário poderá optar por concedê-la ou recusá-la. A recusa poderá impedir ou limitar funcionalidades que dependam dessa informação.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>4. Para que utilizamos as informações</h2>
-        <p>As informações coletadas poderão ser utilizadas para:</p>
-        <ul>
-          <li>disponibilizar o site e seus conteúdos;</li>
-          <li>permitir o funcionamento do player e da transmissão da Radar FM 87.9;</li>
-          <li>possibilitar o contato com os usuários;</li>
-          <li>responder dúvidas, sugestões e solicitações;</li>
-          <li>receber e avaliar pautas e informações enviadas pelo público;</li>
-          <li>utilizar dados de localização para funcionalidades que dependam da região do usuário;</li>
-          <li>organizar e administrar promoções, sorteios e outras ações realizadas pela Radar FM;</li>
-          <li>entrar em contato com participantes de promoções;</li>
-          <li>realizar a entrega de eventuais prêmios;</li>
-          <li>prevenir fraudes, inscrições indevidas e outras formas de abuso;</li>
-          <li>melhorar os serviços e a experiência oferecida aos usuários;</li>
-          <li>manter a segurança e o funcionamento adequado do site;</li>
-          <li>cumprir obrigações legais ou determinações de autoridades competentes.</li>
-        </ul>
-      </section>
-
-      <section class="policy-section">
-        <h2>5. Promoções, sorteios e ações especiais</h2>
-        <p>A Radar FM poderá realizar promoções, sorteios, concursos e outras ações destinadas aos seus ouvintes e usuários.</p>
-        <p>Cada ação poderá possuir regras próprias, incluindo informações sobre requisitos para participação, dados necessários, critérios de seleção, premiação e forma de contato com os participantes.</p>
-        <p>Quando necessário para a realização da promoção, poderão ser solicitadas informações adicionais, como nome, telefone, e-mail, cidade ou outros dados necessários à identificação do participante e à execução da ação.</p>
-        <p>Os dados coletados para essas finalidades poderão ser utilizados para:</p>
-        <ul>
-          <li>registrar a participação;</li>
-          <li>verificar o cumprimento das regras;</li>
-          <li>realizar a apuração;</li>
-          <li>entrar em contato com o participante;</li>
-          <li>entregar o prêmio;</li>
-          <li>evitar fraudes ou participações indevidas;</li>
-          <li>cumprir obrigações legais relacionadas à promoção.</li>
-        </ul>
-        <p>Quando uma promoção for realizada em conjunto com um anunciante ou parceiro, os dados estritamente necessários poderão ser compartilhados com esse parceiro para viabilizar a ação, conforme as regras específicas apresentadas ao participante.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>6. Formulários e canais de contato</h2>
-        <p>O RadarFM.net disponibiliza formulário de contato que pode solicitar e-mail e WhatsApp.</p>
-        <p>As informações fornecidas serão utilizadas para responder à solicitação, manter a comunicação necessária e atender à finalidade informada no momento do envio.</p>
-        <p>O usuário deve evitar inserir em formulários informações pessoais de terceiros que não sejam necessárias para sua solicitação.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>7. WhatsApp</h2>
-        <p>A Radar FM disponibiliza atendimento e comunicação por WhatsApp através do número: <strong>(32) 98510-9726</strong>.</p>
-        <p>O usuário poderá utilizar esse canal para enviar mensagens, sugestões, pautas, informações, fotos, vídeos e outros conteúdos.</p>
-        <p>As informações recebidas poderão ser acessadas pela equipe responsável pelo atendimento e pela produção de conteúdo do Grupo Radar FM, conforme a finalidade da comunicação.</p>
-        <p>O WhatsApp é uma plataforma independente e possui suas próprias políticas de privacidade e regras de tratamento de dados.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>8. Envio de pautas, fotos, vídeos e outros conteúdos</h2>
-        <p>O público pode encaminhar espontaneamente informações e materiais para a Radar FM, inclusive pautas, fotografias, vídeos, áudios e relatos.</p>
-        <p>O material recebido poderá ser analisado pela equipe Radar FM e, quando considerado adequado, utilizado na produção de conteúdo jornalístico, informativo ou audiovisual. O envio de um material não garante sua publicação.</p>
-        <p>Ao encaminhar conteúdo, o usuário deve possuir autorização ou os direitos necessários para compartilhar o material, especialmente quando ele envolver terceiros.</p>
-        <p>Quando o conteúdo enviado contiver informações pessoais, a Radar FM poderá realizar a análise necessária antes de sua eventual utilização ou divulgação.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>9. Cookies</h2>
-        <p>O RadarFM.net utiliza cookies e tecnologias semelhantes para permitir o funcionamento de determinadas funcionalidades do site. Entre as finalidades dos cookies podem estar:</p>
-        <ul>
-          <li>funcionamento do player da rádio;</li>
-          <li>manutenção de preferências;</li>
-          <li>funcionamento e segurança do site;</li>
-          <li>identificação de informações técnicas relacionadas à navegação;</li>
-          <li>melhoria da experiência do usuário;</li>
-          <li>funcionalidades que dependam de sessão ou configurações do navegador.</li>
-        </ul>
-        <p><strong>O RadarFM.net não utiliza Google Analytics, Google AdSense ou Google Ad Manager para realizar estatísticas de audiência ou publicidade.</strong></p>
-        <p>O usuário pode bloquear ou excluir cookies através das configurações do navegador. Entretanto, determinadas funcionalidades poderão deixar de funcionar corretamente após o bloqueio.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>10. Publicidade e anunciantes</h2>
-        <p>O Grupo Radar FM poderá disponibilizar espaços publicitários, campanhas e ações comerciais em suas plataformas.</p>
-        <p>Em determinadas promoções ou campanhas realizadas em parceria com anunciantes, informações fornecidas voluntariamente pelos participantes poderão ser compartilhadas com o anunciante responsável pela ação, quando isso for necessário para sua execução.</p>
-        <p>O compartilhamento será limitado às informações necessárias à finalidade da ação e, quando aplicável, será informado nas regras específicas da promoção. Os anunciantes não recebem automaticamente acesso irrestrito aos dados dos usuários.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>11. Compartilhamento de dados</h2>
-        <p><strong>O Grupo Radar FM não vende dados pessoais dos usuários.</strong> Os dados poderão ser compartilhados quando necessário para:</p>
-        <ul>
-          <li>execução de promoções e ações comerciais;</li>
-          <li>atendimento ao usuário;</li>
-          <li>funcionamento técnico do site;</li>
-          <li>prestação de serviços necessários à operação da plataforma;</li>
-          <li>entrega de prêmios;</li>
-          <li>cumprimento de obrigações legais;</li>
-          <li>atendimento a ordens judiciais ou solicitações de autoridades competentes;</li>
-          <li>prevenção e investigação de fraudes ou atividades ilícitas.</li>
-        </ul>
-        <p>O acesso interno às informações será realizado conforme a necessidade relacionada às atividades do Grupo Radar FM.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>12. Segurança</h2>
-        <p>O Grupo Radar FM adota medidas técnicas e administrativas razoáveis para proteger as informações pessoais contra acessos não autorizados, perda, alteração, divulgação ou utilização indevida.</p>
-        <p>Entre as medidas de proteção estão controles de acesso aos sistemas, utilização de conexões seguras quando disponíveis e restrição do acesso às informações conforme a necessidade de trabalho.</p>
-        <p>Apesar dessas medidas, nenhum sistema conectado à internet pode garantir segurança absoluta. Por esse motivo, recomendamos que o usuário também mantenha seus dispositivos e contas protegidos e tenha cuidado ao compartilhar informações pessoais pela internet.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>13. Armazenamento e período de retenção</h2>
-        <p>As informações poderão ser mantidas pelo período necessário para cumprir as finalidades para as quais foram coletadas. O prazo poderá variar de acordo com a natureza da informação.</p>
-        <p>Dados enviados através de formulários e canais de contato poderão ser mantidos pelo período necessário para atendimento e manutenção do histórico da comunicação. Dados relacionados a promoções poderão ser mantidos pelo período necessário para realização da ação, apuração, entrega de prêmios e cumprimento das obrigações legais correspondentes.</p>
-        <p>Conteúdos jornalísticos e materiais utilizados em publicações poderão permanecer arquivados pelo período compatível com a atividade editorial e jornalística do Grupo Radar FM. Quando a manutenção dos dados deixar de ser necessária, eles poderão ser eliminados, anonimizados ou mantidos quando houver fundamento legal que justifique sua conservação.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>14. Direitos dos usuários</h2>
-        <p>Nos termos da Lei Geral de Proteção de Dados Pessoais (LGPD), o titular dos dados pessoais possui direitos relacionados ao tratamento de suas informações. Entre eles estão:</p>
-        <ul>
-          <li>confirmar a existência de tratamento de seus dados;</li>
-          <li>solicitar acesso aos dados pessoais tratados;</li>
-          <li>solicitar correção de informações incompletas, incorretas ou desatualizadas;</li>
-          <li>solicitar anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desconformidade com a legislação;</li>
-          <li>obter informações sobre o compartilhamento de seus dados;</li>
-          <li>solicitar a portabilidade, quando aplicável;</li>
-          <li>revogar consentimentos anteriormente concedidos, quando essa for a base legal do tratamento;</li>
-          <li>solicitar informações sobre as consequências da negativa de consentimento, quando aplicável.</li>
-        </ul>
-        <p>O exercício desses direitos poderá estar sujeito às hipóteses e limitações previstas na legislação brasileira.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>15. Como exercer seus direitos</h2>
-        <p>Para realizar uma solicitação relacionada aos seus dados pessoais, o usuário poderá entrar em contato com o Grupo Radar FM através dos canais oficiais disponíveis no RadarFM.net.</p>
-        <p>Para proteger a privacidade dos usuários, poderemos solicitar informações que permitam confirmar a identidade de quem está realizando a solicitação. Essa verificação existe para evitar que terceiros obtenham informações pessoais indevidamente.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>16. Crianças e adolescentes</h2>
-        <p>O RadarFM.net não é destinado especificamente ao público infantil. Quando alguma promoção ou ação for destinada ou permitir a participação de crianças e adolescentes, serão observadas as regras específicas da atividade e as disposições da legislação aplicável.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>17. Plataformas e serviços de terceiros</h2>
-        <p>O RadarFM.net pode utilizar ou disponibilizar links para serviços externos, incluindo redes sociais, plataformas de vídeo, serviços de mensagens e outras ferramentas digitais. Esses serviços possuem infraestrutura, regras e políticas de privacidade próprias.</p>
-        <p>O Grupo Radar FM não controla o tratamento de dados realizado diretamente por essas plataformas e recomenda que o usuário consulte suas respectivas políticas antes de fornecer informações pessoais.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>18. Alterações nesta Política</h2>
-        <p>Esta Política poderá ser atualizada sempre que houver mudanças nos serviços oferecidos, nas funcionalidades do site, nas tecnologias utilizadas ou na legislação aplicável. A data apresentada no início do documento indica quando esta Política foi atualizada pela última vez. Alterações relevantes poderão ser comunicadas por meio do próprio site ou de outros canais oficiais do Grupo Radar FM.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>19. Legislação aplicável</h2>
-        <p>Esta Política é regida pela legislação brasileira, especialmente pela <strong>Lei nº 13.709/2018 – Lei Geral de Proteção de Dados Pessoais (LGPD)</strong> e pelas demais normas aplicáveis à proteção da privacidade e dos dados pessoais.</p>
-      </section>
-
-      <section class="policy-section">
-        <h2>20. Fale conosco</h2>
-        <p>Em caso de dúvidas, solicitações ou assuntos relacionados a esta Política de Privacidade, entre em contato com o Grupo Radar FM através de seus canais oficiais.</p>
-        <div class="info-highlight">
-          <strong>Grupo Radar FM 87.9 – Radar TV – Limeira News</strong><br>
-          CNPJ: 60.433.298/0001-55<br>
-          Endereço: Rua Francisca Madalena, 460, João XXIII, Muriaé – MG, Brasil.<br>
-          WhatsApp: (32) 98510-9726<br>
-          Instagram: @radartvmg<br>
-          YouTube: @radartvmg<br>
-          Site: RadarFM.net
+        <div id="activeFilterBar" class="active-filter-bar">
+          <span id="activeFilterText"></span>
+          <button type="button" id="clearFilterBtn" class="clear-filter-btn">Limpar filtro</button>
         </div>
-        <p>O Grupo Radar FM se compromete a tratar as informações pessoais de forma responsável, transparente e compatível com as finalidades apresentadas nesta Política e com a legislação brasileira aplicável.</p>
+
+        <div id="daysTabs" class="days-tabs" role="tablist" aria-label="Dias da semana">
+          <button type="button" class="day-tab" data-day="seg">SEG</button>
+          <button type="button" class="day-tab" data-day="ter">TER</button>
+          <button type="button" class="day-tab" data-day="qua">QUA</button>
+          <button type="button" class="day-tab" data-day="qui">QUI</button>
+          <button type="button" class="day-tab" data-day="sex">SEX</button>
+          <button type="button" class="day-tab" data-day="sab">SÁB</button>
+          <button type="button" class="day-tab" data-day="dom">DOM</button>
+        </div>
+
+        <div id="showsList" class="shows-list"></div>
       </section>
-    </article>
+
+      <aside class="section-card" aria-label="Locutores da Radar FM">
+        <h2 class="section-heading">Locutores</h2>
+        <p class="section-subtitle">Clique em um locutor para ver os programas</p>
+        <div id="hostsGrid" class="hosts-grid"></div>
+      </aside>
+    </div>
   </main>
 
-  <!-- Rodapé Institucional -->
-  <footer class="site-footer">
-    <div class="footer-inner">
-      <div class="footer-grid">
-        <div>
-          <img class="footer-logo" src="https://radar-radios-app.vercel.app/R%C3%A1dios/Logos%20R%C3%A1dio/logo%20RadarFM%20800x450%20(512%20x%20512%20px).png" alt="Radar FM 87.9">
-          <ul class="footer-nav">
-            <li><a href="index.html#promocoes">PROMOÇÕES</a></li>
-            <li><a href="index.html#noticias">NOTÍCIAS</a></li>
-            <li><a href="index.html#musica">MÚSICA</a></li>
-            <li><a href="index.html#programacao">PROGRAMAÇÃO</a></li>
-            <li><a href="index.html#sobre">A RADAR</a></li>
-            <li><a href="index.html#contato">CONTATO</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h4>87.9 FM</h4>
-          <p>Muriaé - MG</p>
-          <h4>Atendimento ao Ouvinte (WhatsApp)</h4>
-          <p>(32) 98510-9726</p>
-          <h4>Departamento Comercial</h4>
-          <p>(32) 98510-9726</p>
-          <h4>Administrativo</h4>
-          <p>(32) 98510-9726</p>
-        </div>
-
-        <div class="footer-col">
-          <h4>RÁDIO RADAR FM 87.9</h4>
-          <p>CNPJ: 60.433.298/0001-55<br>Rua Francisca Madalena, 460<br>João XXIII - Muriaé/MG</p>
-        </div>
-      </div>
-
-      <div class="footer-bottom">
-        <div>
-          Radar FM 87.9 Muriaé - MG • CNPJ 60.433.298/0001-55. Todos os direitos reservados.
-          <div style="margin-top:4px;"><a href="privacidade.html">Política de Privacidade</a></div>
-        </div>
-        <div>Desenvolvido com ♥ por: Althieres Dias</div>
-      </div>
+  <footer class="prog-footer">
+    <div class="container prog-footer-inner">
+      <span>Radar FM 87.9 • Muriaé - MG</span>
+      <span>Grade de programação oficial</span>
     </div>
   </footer>
 
-  <script>
-    (function () {
-      const audio = document.getElementById("radarAudioStream");
-      const btn = document.getElementById("toggleStreamBtn");
-      const status = document.getElementById("playerStatusText");
-      let playing = false;
-
-      btn.addEventListener("click", async () => {
-        if (!playing) {
-          try {
-            await audio.play();
-            playing = true;
-            btn.textContent = "PAUSAR";
-            status.textContent = "Transmitindo Radar FM 87.9";
-          } catch (err) {
-            status.textContent = "Toque novamente para iniciar o áudio";
-          }
-        } else {
-          audio.pause();
-          playing = false;
-          btn.textContent = "OUÇA AO VIVO";
-          status.textContent = "Transmissão pausada";
-        }
-      });
-    })();
-  </script>
+  <script src="programacao.js"></script>
 </body>
 </html>
