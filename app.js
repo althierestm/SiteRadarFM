@@ -2462,18 +2462,26 @@ function renderSchedule(fromFirestore = false) {
 
     const modalList = document.getElementById("fullScheduleModalList");
     if (modalList) {
-      modalList.innerHTML = list.map(item => `
-        <div class="next-show-row">
-          <div class="next-show-left">
-            <span class="next-show-time">${item.startTime || ""} - ${item.endTime || ""}</span>
-            <div>
-              <div class="next-show-name">${item.title || ""}</div>
-              <div style="font-size:0.78rem;color:var(--text-muted)">${item.description || ""}</div>
+      const fallbackHostImg = getFallbackImageSrc();
+      modalList.innerHTML = list.map(item => {
+        const hostAvatar = getSafeImageUrl(item.hostImage || fallbackHostImg);
+        const hostLabel = item.host || "Programação Radar FM";
+        return `
+          <div class="next-show-row">
+            <div class="next-show-left">
+              <span class="next-show-time">${item.startTime || ""} - ${item.endTime || ""}</span>
+              <div>
+                <div class="next-show-name">${item.title || ""}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted)">${item.description || ""}</div>
+              </div>
+            </div>
+            <div class="schedule-modal-host">
+              <img src="${hostAvatar}" ${getFallbackLogoAttr()} alt="${hostLabel}">
+              <span>${hostLabel}</span>
             </div>
           </div>
-          <span class="next-show-host">${item.host || ""}</span>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
   } catch (e) {}
 }
