@@ -1,54 +1,45 @@
-
-const RADAR_CONFIG = {
- 
-  streamUrl: 'https://stream.zeno.fm/seu-mount-radar879',
-  )
-  nowPlayingApi: '',
-  defaultCover: 'https://placehold.co/120x120/0524a2/ffffff?text=87.9'
-};
-
+const DEFAULT_AVATAR = 'https://radarfm.vercel.app/Logo/logo%20RadarFM.png';
 
 const HOSTS = [
   {
     id: 'samuel',
     name: 'Samuel',
-    role: 'Manhã Radar',
-    photo: 'https://placehold.co/300x300/0524a2/ffffff?text=Samuel'
+    role: 'Acorda Muriaé',
+    photo: DEFAULT_AVATAR
   },
   {
     id: 'lucas',
     name: 'Lucas Andrade',
-    role: 'Manhã Total',
-    photo: 'https://placehold.co/300x300/1e37d9/ffffff?text=Lucas'
+    role: 'Manhã Total Radar',
+    photo: DEFAULT_AVATAR
   },
   {
     id: 'camila',
     name: 'Camila Rocha',
     role: 'Radar Musical',
-    photo: 'https://placehold.co/300x300/ef3b3b/ffffff?text=Camila'
+    photo: DEFAULT_AVATAR
   },
   {
     id: 'rafael',
     name: 'Rafael Costa',
     role: 'Tarde Hits 87.9',
-    photo: 'https://placehold.co/300x300/031358/ffffff?text=Rafael'
+    photo: DEFAULT_AVATAR
   },
   {
     id: 'mariana',
     name: 'Mariana Alves',
-    role: 'Conexão Noturna',
-    photo: 'https://placehold.co/300x300/102ec2/ffffff?text=Mariana'
+    role: 'Conexão Radar Noturna',
+    photo: DEFAULT_AVATAR
   },
   {
     id: 'thiago',
     name: 'Thiago Mendes',
     role: 'Fim de Semana 87.9',
-    photo: 'https://placehold.co/300x300/2563eb/ffffff?text=Thiago'
+    photo: DEFAULT_AVATAR
   }
 ];
 
 const HOST_MAP = Object.fromEntries(HOSTS.map((h) => [h.id, h]));
-
 
 const WEEKDAY_SHOWS = [
   {
@@ -57,7 +48,7 @@ const WEEKDAY_SHOWS = [
     title: 'Madrugada 87.9',
     hostId: null,
     hostLabel: 'Sequência Musical',
-    desc: 'Seleção contínua com os maiores sucessos nacionais e internacionais para acompanhar a madrugada em Muriaé.'
+    desc: 'Seleção contínua de músicas para acompanhar a madrugada em Muriaé e região.'
   },
   {
     start: '06:00',
@@ -73,7 +64,7 @@ const WEEKDAY_SHOWS = [
     title: 'Manhã Total Radar',
     hostId: 'lucas',
     hostLabel: 'Lucas Andrade',
-    desc: 'Informação local, utilidade pública, entrevistas e muita música boa para movimentar a sua manhã.'
+    desc: 'Informação local, utilidade pública, entrevistas e muita música boa para movimentar a manhã.'
   },
   {
     start: '12:00',
@@ -89,7 +80,7 @@ const WEEKDAY_SHOWS = [
     title: 'Tarde Hits 87.9',
     hostId: 'rafael',
     hostLabel: 'Rafael Costa',
-    desc: 'Energia lá em cima com sertanejo, pop, pagode, prêmios e recados ao vivo pelo WhatsApp da Radar.'
+    desc: 'Sertanejo, pop, pagode, recados ao vivo e os sucessos que comandam a tarde.'
   },
   {
     start: '18:00',
@@ -97,7 +88,7 @@ const WEEKDAY_SHOWS = [
     title: 'Conexão Radar Noturna',
     hostId: 'mariana',
     hostLabel: 'Mariana Alves',
-    desc: 'Resumo do que foi destaque no dia, clássicos marcantes e a trilha sonora perfeita para a noite.'
+    desc: 'Destaques do dia, grandes sucessos e a trilha sonora ideal para a noite.'
   },
   {
     start: '22:00',
@@ -105,7 +96,7 @@ const WEEKDAY_SHOWS = [
     title: 'Clube da Romântica',
     hostId: null,
     hostLabel: 'Sequência Especial',
-    desc: 'As baladas inesquecíveis e músicas apaixonadas encerrando o dia na 87.9 FM.'
+    desc: 'Canções marcantes e baladas para encerrar a noite na 87.9 FM.'
   }
 ];
 
@@ -124,7 +115,7 @@ const SATURDAY_SHOWS = [
     title: 'Sabadão Acorda Muriaé',
     hostId: 'samuel',
     hostLabel: 'Samuel',
-    desc: 'Agenda cultural do fim de semana, notícias da região e alto astral logo cedo.'
+    desc: 'Agenda do fim de semana, notícias da região e alto astral logo cedo.'
   },
   {
     start: '10:00',
@@ -140,7 +131,7 @@ const SATURDAY_SHOWS = [
     title: 'Esquenta de Sábado',
     hostId: 'thiago',
     hostLabel: 'Thiago Mendes',
-    desc: 'Sertanejo universitário, pagode e hits animados para acompanhar o churrasco e o lazer.'
+    desc: 'Sertanejo, pagode e hits animados para acompanhar o sábado à tarde.'
   },
   {
     start: '17:00',
@@ -148,7 +139,7 @@ const SATURDAY_SHOWS = [
     title: 'Radar Esporte & Resenha',
     hostId: 'rafael',
     hostLabel: 'Rafael Costa',
-    desc: 'Giro da rodada, futebol regional, brasileirão e os destaques do esporte em Muriaé e região.'
+    desc: 'Giro do esporte, futebol regional e os destaques da rodada.'
   },
   {
     start: '20:00',
@@ -156,7 +147,7 @@ const SATURDAY_SHOWS = [
     title: 'Balada Mix 87.9',
     hostId: 'thiago',
     hostLabel: 'Thiago Mendes',
-    desc: 'Os remixes, dance hits e sucessos que agitam a noite de sábado.'
+    desc: 'Remixes, dance hits e sucessos para agitar a noite de sábado.'
   }
 ];
 
@@ -175,7 +166,7 @@ const SUNDAY_SHOWS = [
     title: 'Amanhecer Sertanejo',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Modões de viola, raízes sertanejas e clássicos do campo para começar o domingo.'
+    desc: 'Modões e raízes sertanejas para começar o domingo.'
   },
   {
     start: '09:00',
@@ -183,7 +174,7 @@ const SUNDAY_SHOWS = [
     title: 'Domingão 87.9',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Os maiores sucessos do momento em sequência especial para toda a família.'
+    desc: 'Os maiores sucessos em sequência especial para o domingo de manhã.'
   },
   {
     start: '12:00',
@@ -191,7 +182,7 @@ const SUNDAY_SHOWS = [
     title: 'Almoço com Sucessos',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Sertanejo, pagode e MPB embalando o almoço de domingo sem interrupções.'
+    desc: 'Sertanejo, pagode e clássicos embalando o almoço de domingo.'
   },
   {
     start: '15:00',
@@ -199,7 +190,7 @@ const SUNDAY_SHOWS = [
     title: 'Tarde Livre Radar',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Pop nacional, internacional e hits leves para curtir a tarde de domingo.'
+    desc: 'Pop nacional, internacional e hits leves para a tarde de domingo.'
   },
   {
     start: '18:00',
@@ -207,7 +198,7 @@ const SUNDAY_SHOWS = [
     title: 'As Melhores da Semana',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Reprise especial das faixas mais tocadas e pedidas nos últimos sete dias na 87.9 FM.'
+    desc: 'Seleção com as faixas mais tocadas e pedidas nos últimos sete dias.'
   },
   {
     start: '21:00',
@@ -215,7 +206,7 @@ const SUNDAY_SHOWS = [
     title: 'Sintonia Tranquila',
     hostId: null,
     hostLabel: 'Programação Musical',
-    desc: 'Clássicos lentos, flashbacks e canções suaves preparando você para a nova semana.'
+    desc: 'Baladas e canções suaves para encerrar o domingo.'
   }
 ];
 
@@ -229,276 +220,221 @@ const SCHEDULE_BY_DAY = {
   dom: { label: 'Domingo • Programação musical sem locutor ao vivo', items: SUNDAY_SHOWS }
 };
 
-const DAY_KEYS_BY_JS_DAY = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+const DAY_KEYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
 
-
-function timeToMinutes(hhmm) {
+function toMinutes(hhmm) {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
 
-function formatSlot(start, end) {
+function formatRange(start, end) {
   const s = start.replace(':', 'h');
   const e = end === '24:00' ? '00h00' : end.replace(':', 'h');
   return `${s} às ${e}`;
 }
 
-function getCurrentDayKey() {
-  return DAY_KEYS_BY_JS_DAY[new Date().getDay()];
+function getTodayKey() {
+  return DAY_KEYS[new Date().getDay()];
 }
 
-function getCurrentMinutes() {
+function getNowMinutes() {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
 }
 
-function findLiveShow(dayKey = getCurrentDayKey(), nowMinutes = getCurrentMinutes()) {
-  const list = SCHEDULE_BY_DAY[dayKey]?.items || WEEKDAY_SHOWS;
-  return (
-    list.find((item) => {
-      const startMin = timeToMinutes(item.start);
-      const endMin = timeToMinutes(item.end);
-      return nowMinutes >= startMin && nowMinutes < endMin;
-    }) || list[0]
-  );
+function getLiveShowInfo(dayKey = getTodayKey(), nowMins = getNowMinutes()) {
+  const items = SCHEDULE_BY_DAY[dayKey]?.items || WEEKDAY_SHOWS;
+  let index = items.findIndex((item) => nowMins >= toMinutes(item.start) && nowMins < toMinutes(item.end));
+  if (index === -1) index = 0;
+  const current = items[index];
+  const next = items[(index + 1) % items.length];
+  return { current, next };
 }
 
-
-const el = {
-  btnContrast: document.getElementById('btnContrast'),
-  spotlightPhoto: document.getElementById('spotlightPhoto'),
-  spotlightLivePill: document.getElementById('spotlightLivePill'),
-  spotlightSlot: document.getElementById('spotlightSlot'),
-  spotlightShowTitle: document.getElementById('spotlightShowTitle'),
-  spotlightHostName: document.getElementById('spotlightHostName'),
-  spotlightDesc: document.getElementById('spotlightDesc'),
-  btnSpotlightPlay: document.getElementById('btnSpotlightPlay'),
-  btnSpotlightPlayLabel: document.getElementById('btnSpotlightPlayLabel'),
-  playerStatusText: document.getElementById('playerStatusText'),
-  playerCover: document.getElementById('playerCover'),
-  playerArtist: document.getElementById('playerArtist'),
-  playerTrack: document.getElementById('playerTrack'),
-  playerVolume: document.getElementById('playerVolume'),
-  btnLike: document.getElementById('btnLike'),
-  btnDislike: document.getElementById('btnDislike'),
-  radarAudio: document.getElementById('radarAudio'),
-  selectedDayLabel: document.getElementById('selectedDayLabel'),
-  dayTabs: document.getElementById('dayTabs'),
-  scheduleList: document.getElementById('scheduleList'),
-  hostsGrid: document.getElementById('hostsGrid')
+const dom = {
+  onAirAvatar: document.getElementById('onAirAvatar'),
+  onAirPill: document.getElementById('onAirPill'),
+  onAirStatusLabel: document.getElementById('onAirStatusLabel'),
+  onAirTitle: document.getElementById('onAirTitle'),
+  onAirHost: document.getElementById('onAirHost'),
+  onAirDesc: document.getElementById('onAirDesc'),
+  onAirTime: document.getElementById('onAirTime'),
+  onAirNext: document.getElementById('onAirNext'),
+  daySubtitle: document.getElementById('daySubtitle'),
+  daysTabs: document.getElementById('daysTabs'),
+  showsList: document.getElementById('showsList'),
+  hostsGrid: document.getElementById('hostsGrid'),
+  activeFilterBar: document.getElementById('activeFilterBar'),
+  activeFilterText: document.getElementById('activeFilterText'),
+  clearFilterBtn: document.getElementById('clearFilterBtn'),
+  fontPlusBtn: document.getElementById('fontPlusBtn'),
+  fontMinusBtn: document.getElementById('fontMinusBtn'),
+  contrastBtn: document.getElementById('contrastBtn')
 };
 
-let selectedDay = getCurrentDayKey();
-let activeHostFilter = null;
-let isPlaying = false;
+let selectedDay = getTodayKey();
+let selectedHostId = null;
+let fontScale = 1;
 
+function renderOnAir() {
+  const { current, next } = getLiveShowInfo();
+  const host = current.hostId ? HOST_MAP[current.hostId] : null;
+  const hasLiveHost = Boolean(host);
 
-function renderSpotlight(show, isCurrentlyOnAir = true) {
-  const host = show.hostId ? HOST_MAP[show.hostId] : null;
-  const photoUrl = host
-    ? host.photo
-    : 'https://placehold.co/360x360/0524a2/ffffff?text=RADAR+87.9';
-
-  el.spotlightPhoto.src = photoUrl;
-  el.spotlightPhoto.alt = host ? `Locutor ${host.name}` : show.title;
-  el.spotlightSlot.textContent = formatSlot(show.start, show.end);
-  el.spotlightShowTitle.textContent = show.title;
-  el.spotlightHostName.textContent = host
-    ? `com ${host.name}`
-    : `${show.hostLabel} • Radar FM 87.9`;
-  el.spotlightDesc.textContent = show.desc;
-
-  if (isCurrentlyOnAir) {
-    el.spotlightLivePill.textContent = host ? 'NO AR AGORA' : 'NO AR • PROGRAMAÇÃO MUSICAL';
-    el.spotlightLivePill.classList.remove('recorded');
-  } else {
-    el.spotlightLivePill.textContent = 'PRÉVIA DA GRADE';
-    el.spotlightLivePill.classList.add('recorded');
-  }
+  dom.onAirAvatar.src = host ? host.photo : DEFAULT_AVATAR;
+  dom.onAirAvatar.alt = host ? host.name : current.title;
+  dom.onAirPill.textContent = hasLiveHost ? 'No ar' : 'Musical';
+  dom.onAirStatusLabel.textContent = hasLiveHost
+    ? 'Ao vivo em Muriaé e região'
+    : 'Programação musical sem locutor ao vivo';
+  dom.onAirTitle.textContent = current.title;
+  dom.onAirHost.textContent = host ? `com ${host.name}` : current.hostLabel;
+  dom.onAirDesc.textContent = current.desc;
+  dom.onAirTime.textContent = formatRange(current.start, current.end);
+  dom.onAirNext.innerHTML = next ? `A seguir: <strong>${next.title}</strong>` : '';
 }
 
+function renderFilterBar() {
+  if (!selectedHostId) {
+    dom.activeFilterBar.classList.remove('show');
+    dom.activeFilterText.textContent = '';
+    return;
+  }
+  const host = HOST_MAP[selectedHostId];
+  dom.activeFilterText.textContent = `Filtrando programas de ${host ? host.name : ''}`;
+  dom.activeFilterBar.classList.add('show');
+}
 
-function renderSchedule(dayKey) {
-  selectedDay = dayKey;
-  const dayData = SCHEDULE_BY_DAY[dayKey];
-  const todayKey = getCurrentDayKey();
-  const nowMinutes = getCurrentMinutes();
+function renderShows() {
+  const dayData = SCHEDULE_BY_DAY[selectedDay] || SCHEDULE_BY_DAY.seg;
+  const todayKey = getTodayKey();
+  const nowMins = getNowMinutes();
 
-  el.selectedDayLabel.textContent = activeHostFilter
-    ? `${dayData.label} • Filtrando por ${HOST_MAP[activeHostFilter]?.name}`
-    : dayData.label;
+  dom.daySubtitle.textContent = dayData.label;
+  renderFilterBar();
 
   document.querySelectorAll('.day-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.day === dayKey);
+    btn.classList.toggle('active', btn.dataset.day === selectedDay);
   });
 
-  const filteredItems = activeHostFilter
-    ? dayData.items.filter((item) => item.hostId === activeHostFilter)
+  const list = selectedHostId
+    ? dayData.items.filter((item) => item.hostId === selectedHostId)
     : dayData.items;
 
-  el.scheduleList.innerHTML = '';
+  dom.showsList.innerHTML = '';
 
-  if (!filteredItems.length) {
-    el.scheduleList.innerHTML = `
-      <div class="show-row">
-        <span class="show-time-badge">Aviso</span>
-        <div class="show-main-info">
-          <h3>Nenhum programa deste locutor neste dia</h3>
-          <p>Clique novamente no locutor na lateral ou escolha outro dia da semana.</p>
-        </div>
+  if (!list.length) {
+    dom.showsList.innerHTML = `
+      <div class="empty-state">
+        Este locutor não apresenta programa neste dia. Selecione outro dia ou limpe o filtro.
       </div>
     `;
     return;
   }
 
-  filteredItems.forEach((show) => {
-    const startMin = timeToMinutes(show.start);
-    const endMin = timeToMinutes(show.end);
-    const isOnAir = dayKey === todayKey && nowMinutes >= startMin && nowMinutes < endMin;
+  list.forEach((show) => {
+    const startM = toMinutes(show.start);
+    const endM = toMinutes(show.end);
+    const isLive = selectedDay === todayKey && nowMins >= startM && nowMins < endM;
+    const isDone = selectedDay === todayKey && nowMins >= endM;
     const host = show.hostId ? HOST_MAP[show.hostId] : null;
+    const thumb = host ? host.photo : DEFAULT_AVATAR;
+
+    let pillClass = 'pill-upcoming';
+    let pillText = 'Programado';
+    if (isLive) {
+      pillClass = 'pill-live';
+      pillText = 'No ar';
+    } else if (isDone) {
+      pillClass = 'pill-done';
+      pillText = 'Encerrado';
+    }
 
     const row = document.createElement('article');
-    row.className = `show-row${isOnAir ? ' is-on-air' : ''}`;
-    row.setAttribute('tabindex', '0');
-
-    const chipAvatar = host
-      ? `<img src="${host.photo}" alt="${host.name}" />`
-      : '';
-
+    row.className = `show-item${isLive ? ' is-live' : ''}`;
     row.innerHTML = `
-      <div class="show-time-badge">${isOnAir ? 'NO AR • ' : ''}${show.start.replace(':', 'h')}</div>
+      <div class="show-time">${show.start.replace(':', 'h')}</div>
+      <img class="show-thumb" src="${thumb}" alt="${host ? host.name : show.title}">
       <div class="show-main-info">
-        <h3>${show.title}</h3>
-        <p>${show.desc}</p>
+        <h3 class="show-name">${show.title}</h3>
+        <p class="show-host">${host ? `com ${host.name}` : show.hostLabel}</p>
+        <p class="show-desc">${show.desc}</p>
       </div>
-      <div class="show-host-chip">
-        ${chipAvatar}
-        <span>${host ? host.name : show.hostLabel}</span>
-      </div>
+      <span class="show-status-pill ${pillClass}">${pillText}</span>
     `;
 
-    row.addEventListener('click', () => {
-      renderSpotlight(show, isOnAir);
-      document.getElementById('destaque-ao-vivo')?.scrollIntoView({ behavior: 'smooth' });
-    });
-
-    el.scheduleList.appendChild(row);
+    dom.showsList.appendChild(row);
   });
 }
 
-=
 function renderHosts() {
-  el.hostsGrid.innerHTML = '';
+  dom.hostsGrid.innerHTML = '';
 
   HOSTS.forEach((host) => {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'host-mini-item';
-    item.title = `Ver programas de ${host.name}`;
-
-    item.innerHTML = `
-      <div class="host-mini-avatar">
-        <img src="${host.photo}" alt="${host.name}" />
-      </div>
-      <span>${host.name}</span>
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `host-card${selectedHostId === host.id ? ' selected' : ''}`;
+    card.innerHTML = `
+      <img class="host-photo" src="${host.photo}" alt="${host.name}">
+      <p class="host-name">${host.name}</p>
+      <p class="host-role">${host.role}</p>
     `;
 
-    item.addEventListener('click', () => {
-      activeHostFilter = activeHostFilter === host.id ? null : host.id;
-      if (selectedDay === 'dom' && activeHostFilter) {
+    card.addEventListener('click', () => {
+      selectedHostId = selectedHostId === host.id ? null : host.id;
+      if (selectedHostId && selectedDay === 'dom') {
         selectedDay = 'seg';
       }
-      renderSchedule(selectedDay);
-
-      const firstShow = SCHEDULE_BY_DAY[selectedDay].items.find((s) => s.hostId === host.id);
-      if (firstShow) {
-        renderSpotlight(firstShow, false);
-      }
+      renderHosts();
+      renderShows();
     });
 
-    el.hostsGrid.appendChild(item);
+    dom.hostsGrid.appendChild(card);
   });
 }
 
-
-function updatePlayUI(playing, statusText) {
-  isPlaying = playing;
-  el.btnSpotlightPlay.classList.toggle('playing', playing);
-  el.btnSpotlightPlayLabel.textContent = playing ? 'Pausar Rádio ao Vivo' : 'Ouvir Rádio ao Vivo';
-  if (statusText) {
-    el.playerStatusText.textContent = statusText;
-  }
+function applyFontScale(nextScale) {
+  fontScale = Math.min(1.2, Math.max(0.9, Number(nextScale.toFixed(2))));
+  document.documentElement.style.setProperty('--font-scale', String(fontScale));
+  localStorage.setItem('radar_prog_font_scale', String(fontScale));
 }
 
-async function toggleRadioPlay() {
-  if (!isPlaying) {
-    try {
-      el.playerStatusText.textContent = 'Conectando ao estúdio...';
-      if (!el.radarAudio.src) {
-        el.radarAudio.src = RADAR_CONFIG.streamUrl;
-      }
-      await el.radarAudio.play();
-      updatePlayUI(true, 'Transmitindo ao vivo');
-    } catch (err) {
-      updatePlayUI(false, 'Toque novamente para iniciar o áudio');
-    }
-  } else {
-    el.radarAudio.pause();
-    el.radarAudio.removeAttribute('src');
-    el.radarAudio.load();
-    updatePlayUI(false, 'Pausado');
-  }
-}
+function initTools() {
+  const savedScale = Number(localStorage.getItem('radar_prog_font_scale'));
+  if (savedScale) applyFontScale(savedScale);
 
-function initPlayerControls() {
-  el.radarAudio.volume = Number(el.playerVolume.value || 0.85);
-
-  el.btnSpotlightPlay.addEventListener('click', toggleRadioPlay);
-
-  el.playerVolume.addEventListener('input', (e) => {
-    el.radarAudio.volume = Number(e.target.value);
-  });
-
-  el.btnLike.addEventListener('click', () => {
-    el.btnLike.classList.toggle('active');
-    el.btnDislike.classList.remove('active');
-  });
-
-  el.btnDislike.addEventListener('click', () => {
-    el.btnDislike.classList.toggle('active');
-    el.btnLike.classList.remove('active');
-  });
-}
-
-
-function initPage() {
-  if (localStorage.getItem('radar_contrast') === '1') {
-    document.documentElement.classList.add('high-contrast');
+  if (localStorage.getItem('radar_prog_contrast') === '1') {
+    document.body.classList.add('high-contrast');
   }
 
-  el.btnContrast?.addEventListener('click', () => {
-    const active = document.documentElement.classList.toggle('high-contrast');
-    localStorage.setItem('radar_contrast', active ? '1' : '0');
+  dom.fontPlusBtn?.addEventListener('click', () => applyFontScale(fontScale + 0.05));
+  dom.fontMinusBtn?.addEventListener('click', () => applyFontScale(fontScale - 0.05));
+  dom.contrastBtn?.addEventListener('click', () => {
+    const enabled = document.body.classList.toggle('high-contrast');
+    localStorage.setItem('radar_prog_contrast', enabled ? '1' : '0');
   });
 
-  el.dayTabs.addEventListener('click', (e) => {
-    const tab = e.target.closest('.day-tab');
+  dom.clearFilterBtn?.addEventListener('click', () => {
+    selectedHostId = null;
+    renderHosts();
+    renderShows();
+  });
+
+  dom.daysTabs?.addEventListener('click', (event) => {
+    const tab = event.target.closest('.day-tab');
     if (!tab) return;
-    renderSchedule(tab.dataset.day);
+    selectedDay = tab.dataset.day;
+    renderShows();
   });
-
-  const liveShow = findLiveShow();
-  renderSpotlight(liveShow, true);
-  renderHosts();
-  renderSchedule(selectedDay);
-  initPlayerControls();
-
-  // Atualiza automaticamente a cada 60s caso mude o programa no ar
-  setInterval(() => {
-    const current = findLiveShow();
-    renderSpotlight(current, true);
-    renderSchedule(selectedDay);
-  }, 60000);
 }
 
-document.addEventListener('DOMContentLoaded', initPage);
+document.addEventListener('DOMContentLoaded', () => {
+  initTools();
+  renderOnAir();
+  renderHosts();
+  renderShows();
+  setInterval(() => {
+    renderOnAir();
+    renderShows();
+  }, 60000);
+});
