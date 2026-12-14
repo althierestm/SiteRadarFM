@@ -35,8 +35,8 @@ const state = {
   miniExpanded: false,
   currentProgramTitle: "Programação Radar FM",
   currentTrack: {
-    artist: "RADAR 87.9FM",
-    title: "Sempre no Seu Radar",
+    artist: "RADAR FM 87.9",
+    title: "A RÁDIO DE MURIAÉ",
     cover: RADAR_CONFIG.defaultSettings.logoUrl
   },
   trackStats: {},
@@ -78,6 +78,85 @@ const STATE_NAME_TO_UF = {
   "roraima": "RR", "santa catarina": "SC", "são paulo": "SP", "sao paulo": "SP",
   "sergipe": "SE", "tocantins": "TO"
 };
+
+function parseValidityTimestamp(rawVal, isEndDate = false) {
+  if (rawVal === null || rawVal === undefined || rawVal === "") return null;
+
+  if (typeof rawVal === "object") {
+    if (typeof rawVal.toMillis === "function") return rawVal.toMillis();
+    if (typeof rawVal.seconds === "number") return rawVal.seconds * 1000;
+  }
+
+  if (typeof rawVal === "number") {
+    if (!Number.isFinite(rawVal) || rawVal <= 0) return null;
+    return rawVal < 1e11 ? rawVal * 1000 : rawVal;
+  }
+
+  if (typeof rawVal === "string") {
+    const trimmed = rawVal.trim();
+    if (!trimmed) return null;
+
+    if (/^\d{10,13}$/.test(trimmed)) {
+      const num = Number(trimmed);
+      return trimmed.length === 10 ? num * 1000 : num;
+    }
+
+    const brMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (brMatch) {
+      const day = Number(brMatch[1]);
+      const month = Number(brMatch[2]) - 1;
+      const year = Number(brMatch[3]);
+      const hasTime = brMatch[4] !== undefined;
+      const hour = hasTime ? Number(brMatch[4]) : (isEndDate ? 23 : 0);
+      const min = hasTime ? Number(brMatch[5]) : (isEndDate ? 59 : 0);
+      const sec = hasTime && brMatch[6] !== undefined ? Number(brMatch[6]) : (isEndDate ? 59 : 0);
+      const dt = new Date(year, month, day, hour, min, sec);
+      return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    }
+
+    const dateOnlyMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      const year = Number(dateOnlyMatch[1]);
+      const month = Number(dateOnlyMatch[2]) - 1;
+      const day = Number(dateOnlyMatch[3]);
+      const dt = isEndDate
+        ? new Date(year, month, day, 23, 59, 59, 999)
+        : new Date(year, month, day, 0, 0, 0, 0);
+      return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    }
+
+    const parsed = Date.parse(trimmed);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+
+  return null;
+}
+
+function isItemActiveForSite(item, nowMs = Date.now()) {
+  if (!item) return false;
+  if (item.hidden === true || item.visible === false || item.active === false) {
+    return false;
+  }
+
+  const rawStart = item.startsAt ?? item.startAt ?? item.validFrom ?? item.vigenciaInicio ?? null;
+  const startMs = parseValidityTimestamp(rawStart, false);
+  if (startMs !== null && nowMs < startMs) {
+    return false;
+  }
+
+  const rawEnd = item.expiresAt ?? item.validUntil ?? item.endAt ?? item.vigenciaFim ?? item.expiresIn ?? null;
+  const endMs = parseValidityTimestamp(rawEnd, true);
+  if (endMs !== null && nowMs > endMs) {
+    return false;
+  }
+
+  return true;
+}
+
+function getActiveItems(list) {
+  const nowMs = Date.now();
+  return (Array.isArray(list) ? list : []).filter(item => isItemActiveForSite(item, nowMs));
+}
 
 function normalizeUf(rawState = "", isoCode = "") {
   const cleanIso = String(isoCode || "").trim().toUpperCase();
@@ -899,11 +978,23 @@ async function recordSiteVisitAndPresence() {
 
 function renderBanners() {
   try {
+    const heroSection = document.querySelector(".hero-section");
     const container = document.getElementById("heroSlides");
     if (!container) return;
-    const rawList = Array.isArray(state.banners) && state.banners.length ? state.banners : (FALLBACK_CONTENT.banners || []);
-    const list = [...rawList].filter(b => b && (b.image || b.title)).sort((a, b) => (a.order || 0) - (b.order || 0));
-    if (!list.length) return;
+    const rawList = Array.isArray(state.banners) && state.banners.length
+      ? getActiveItems(state.banners)
+      : getActiveItems(FALLBACK_CONTENT.banners || []);
+    const list = [...rawList]
+      .filter(b => b && (b.image || b.title))
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    if (!list.length) {
+      container.innerHTML = "";
+      if (heroSection) heroSection.style.display = "none";
+      return;
+    }
+
+    if (heroSection) heroSection.style.display = "";
     if (state.currentBanner >= list.length) state.currentBanner = 0;
 
     container.innerHTML = list.map((b, idx) => `
@@ -931,7 +1022,8 @@ function renderBanners() {
 }
 
 function stepBanner(dir) {
-  const total = state.banners.length;
+  const list = getActiveItems(state.banners);
+  const total = list.length;
   if (!total) return;
   state.currentBanner = (state.currentBanner + dir + total) % total;
   renderBanners();
@@ -941,8 +1033,21 @@ function renderPromos() {
   try {
     const el = document.getElementById("promosGrid");
     if (!el) return;
-    const rawList = Array.isArray(state.promos) && state.promos.length ? state.promos : (FALLBACK_CONTENT.promos || []);
-    const list = [...rawList].filter(p => p && (p.image || p.title)).sort((a, b) => (a.order || 0) - (b.order || 0));
+    const promosSection = el.closest("section");
+    const rawList = Array.isArray(state.promos) && state.promos.length
+      ? getActiveItems(state.promos)
+      : getActiveItems(FALLBACK_CONTENT.promos || []);
+    const list = [...rawList]
+      .filter(p => p && (p.image || p.title))
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    if (!list.length) {
+      el.innerHTML = "";
+      if (promosSection) promosSection.style.display = "none";
+      return;
+    }
+
+    if (promosSection) promosSection.style.display = "";
     el.innerHTML = list.map(p => `
       <a href="${p.link || "#radar-maniacos"}" class="promo-card">
         <img src="${getSafeImageUrl(p.image)}" ${getFallbackLogoAttr()} alt="${p.title || "Promoção"}">
@@ -2252,10 +2357,11 @@ function bindFirestoreRealtime() {
     db.collection(colName).onSnapshot(snap => {
       if (!snap.empty) {
         const docsData = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d && (d.title || d.image || d.name));
-        if (docsData.length) {
-          state[stateKey] = docsData;
-          renderFn();
-        }
+        state[stateKey] = docsData;
+        renderFn();
+      } else {
+        state[stateKey] = [];
+        renderFn();
       }
     });
   });
@@ -2350,6 +2456,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setInterval(() => stepBanner(1), 7000);
   setInterval(() => renderSchedule(true), 60000);
+  setInterval(() => {
+    renderBanners();
+    renderPromos();
+  }, 60000);
   setInterval(() => {
     fetchRssNews();
     fetchMusicRssNews();
