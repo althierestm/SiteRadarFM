@@ -40,6 +40,72 @@ function formatFixedBrasiliaDate(timestampMs) {
   });
 }
 
+function formatDateTimeBr(timestampMs) {
+  const ms = Number(timestampMs);
+  if (!ms || Number.isNaN(ms)) return "";
+  return new Date(ms).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo"
+  });
+}
+
+function toDatetimeLocalValue(rawVal) {
+  if (!rawVal) return "";
+  let ms = null;
+  if (typeof rawVal === "object") {
+    if (typeof rawVal.toMillis === "function") ms = rawVal.toMillis();
+    else if (typeof rawVal.seconds === "number") ms = rawVal.seconds * 1000;
+  } else if (typeof rawVal === "number") {
+    ms = rawVal < 1e11 ? rawVal * 1000 : rawVal;
+  } else if (typeof rawVal === "string") {
+    const trimmed = rawVal.trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed)) return trimmed.slice(0, 16);
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) ms = parsed;
+  }
+  if (!ms || Number.isNaN(ms)) return "";
+  const dt = new Date(ms);
+  const offsetMs = dt.getTimezoneOffset() * 60000;
+  return new Date(ms - offsetMs).toISOString().slice(0, 16);
+}
+
+function parseDatetimeLocalToMs(localStr) {
+  const clean = String(localStr || "").trim();
+  if (!clean) return null;
+  const parsed = Date.parse(clean);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function getValidityBadgeHtml(item, nowMs = Date.now()) {
+  if (!item) return "";
+  if (item.hidden === true || item.visible === false || item.active === false) {
+    return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Oculto</span>`;
+  }
+  const startMs = toDatetimeLocalValue(item.startsAt || item.startAt) ? parseDatetimeLocalToMs(toDatetimeLocalValue(item.startsAt || item.startAt)) : null;
+  const endMs = toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt) ? parseDatetimeLocalToMs(toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt)) : null;
+
+  if (startMs && nowMs < startMs) {
+    return `<span class="badge-pill" style="background:#fef3c7;color:#92400e">Agendado (${formatDateTimeBr(startMs)})</span>`;
+  }
+  if (endMs && nowMs > endMs) {
+    return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Expirado (${formatDateTimeBr(endMs)})</span>`;
+  }
+  if (endMs) {
+    return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Até ${formatDateTimeBr(endMs)}</span>`;
+  }
+  return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Ativo</span>`;
+}
+
+async function toggleItemHidden(col, id, currentHidden) {
+  const nextHidden = !Boolean(currentHidden);
+  await db.collection(col).doc(id).update({ hidden: nextHidden });
+  notify(nextHidden ? "Item ocultado do site." : "Item visível novamente no site.");
+}
+
 function getLast7DaysKeys() {
   const keys = [];
   for (let i = 6; i >= 0; i--) {
@@ -123,6 +189,28 @@ function imageInputBlock(id, label, value = "") {
         <input type="text" class="field-input" id="${id}" value="${value}" placeholder="https://..." required>
         <button type="button" class="btn-secondary" onclick="triggerImageUpload('${id}')">Enviar Foto</button>
       </div>
+    </div>
+  `;
+}
+
+function validityFieldsHtml(item = null) {
+  const startVal = toDatetimeLocalValue(item?.startsAt || item?.startAt);
+  const endVal = toDatetimeLocalValue(item?.expiresAt || item?.validUntil || item?.endAt);
+  const isHidden = Boolean(item?.hidden === true || item?.visible === false);
+  return `
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label>Início da Vigência (opcional)</label>
+        <input type="datetime-local" class="field-input" id="f_startsAt" value="${startVal}">
+      </div>
+      <div class="field-group">
+        <label>Fim da Vigência / Expiração (opcional)</label>
+        <input type="datetime-local" class="field-input" id="f_expiresAt" value="${endVal}">
+      </div>
+    </div>
+    <div class="field-group" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="f_hidden" ${isHidden ? "checked" : ""}>
+      <label for="f_hidden" style="margin:0">Ocultar este item do site</label>
     </div>
   `;
 }
@@ -355,6 +443,7 @@ function openCollectionModal(col, item = null) {
       </div>
       ${imageInputBlock("f_img", "Imagem de Fundo (16:9)", item?.image || "")}
       <div class="field-group"><label>Ordem de Exibição</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Banner</button>
     `;
     form.onsubmit = async e => {
@@ -365,7 +454,10 @@ function openCollectionModal(col, item = null) {
         buttonText: document.getElementById("f_btn").value,
         buttonLink: document.getElementById("f_link").value,
         image: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value)
+        order: Number(document.getElementById("f_order").value),
+        startsAt: parseDatetimeLocalToMs(document.getElementById("f_startsAt").value),
+        expiresAt: parseDatetimeLocalToMs(document.getElementById("f_expiresAt").value),
+        hidden: document.getElementById("f_hidden").checked
       };
       isEdit ? await db.collection("banners").doc(item.id).update(payload) : await db.collection("banners").add(payload);
       closeEditorModal();
@@ -381,6 +473,7 @@ function openCollectionModal(col, item = null) {
       <div class="field-group"><label>Link de Ação</label><input class="field-input" id="f_link" value="${item?.link || "#radar-maniacos"}" required></div>
       ${imageInputBlock("f_img", "Banner da Promoção (16:9)", item?.image || "")}
       <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${item?.order || 1}"></div>
+      ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Promoção</button>
     `;
     form.onsubmit = async e => {
@@ -390,7 +483,10 @@ function openCollectionModal(col, item = null) {
         subtitle: document.getElementById("f_sub").value,
         link: document.getElementById("f_link").value,
         image: document.getElementById("f_img").value,
-        order: Number(document.getElementById("f_order").value)
+        order: Number(document.getElementById("f_order").value),
+        startsAt: parseDatetimeLocalToMs(document.getElementById("f_startsAt").value),
+        expiresAt: parseDatetimeLocalToMs(document.getElementById("f_expiresAt").value),
+        hidden: document.getElementById("f_hidden").checked
       };
       isEdit ? await db.collection("promos").doc(item.id).update(payload) : await db.collection("promos").add(payload);
       closeEditorModal();
@@ -948,6 +1044,7 @@ function renderActiveTab() {
   }
 
   if (tab === "banners") {
+    const nowMs = Date.now();
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
@@ -955,20 +1052,25 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('banners')">Novo Banner</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.banners.map(b => `
-              <tr>
-                <td>${b.order || 1}</td>
-                <td><img class="thumb-mini" src="${b.image}" alt=""></td>
-                <td><span class="badge-pill">${b.tag}</span></td>
-                <td><strong>${b.title}</strong></td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("banners", ${JSON.stringify(b).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.banners.map(b => {
+              const isHidden = Boolean(b.hidden === true || b.visible === false);
+              return `
+                <tr>
+                  <td>${b.order || 1}</td>
+                  <td><img class="thumb-mini" src="${b.image}" alt=""></td>
+                  <td><span class="badge-pill">${b.tag}</span></td>
+                  <td><strong>${b.title}</strong></td>
+                  <td>${getValidityBadgeHtml(b, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("banners", ${JSON.stringify(b).replace(/'/g, "&#39;")})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -976,6 +1078,7 @@ function renderActiveTab() {
   }
 
   if (tab === "promos") {
+    const nowMs = Date.now();
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
@@ -983,20 +1086,25 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('promos')">Nova Promoção</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Banner</th><th>Título</th><th>Link</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Ordem</th><th>Banner</th><th>Título</th><th>Link</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.promos.map(p => `
-              <tr>
-                <td>${p.order || 1}</td>
-                <td><img class="thumb-mini" src="${p.image}" alt=""></td>
-                <td><strong>${p.title}</strong></td>
-                <td>${p.link}</td>
-                <td style="display:flex;gap:6px">
-                  <button class="btn-secondary" onclick='openCollectionModal("promos", ${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
-                  <button class="btn-danger" onclick="deleteDoc('promos','${p.id}')">Excluir</button>
-                </td>
-              </tr>
-            `).join("")}
+            ${adminState.promos.map(p => {
+              const isHidden = Boolean(p.hidden === true || p.visible === false);
+              return `
+                <tr>
+                  <td>${p.order || 1}</td>
+                  <td><img class="thumb-mini" src="${p.image}" alt=""></td>
+                  <td><strong>${p.title}</strong></td>
+                  <td>${p.link}</td>
+                  <td>${getValidityBadgeHtml(p, nowMs)}</td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" onclick="toggleItemHidden('promos','${p.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick='openCollectionModal("promos", ${JSON.stringify(p).replace(/'/g, "&#39;")})'>Editar</button>
+                    <button class="btn-danger" onclick="deleteDoc('promos','${p.id}')">Excluir</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       </div>
