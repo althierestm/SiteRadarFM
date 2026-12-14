@@ -159,7 +159,6 @@
     </div>
   </div>
 
-  <!-- MINI PLAYER HÍBRIDO: ENCURTADO POR PADRÃO NO DESKTOP + EXPANDIDO FIXO NO MOBILE -->
   <div class="sticky-mini-player" id="stickyMiniPlayer" aria-label="Player flutuante Radar FM">
     <div class="mini-compact-view">
       <div class="mini-cover-wrap">
@@ -258,29 +257,31 @@
 
   <style>
     @media (max-width: 768px) {
-      #playerBarAnchor,
-      .player-bar-wrapper,
-      .player-bar {
-        display: none !important;
-      }
-
       body {
         padding-bottom: 84px;
       }
 
       .sticky-mini-player,
-      .sticky-mini-player.visible,
       .sticky-mini-player.expanded,
       .sticky-mini-player.mobile-fixed-bar {
         position: fixed !important;
         left: 10px !important;
         right: 10px !important;
         bottom: 10px !important;
-        transform: none !important;
+        transform: translateY(140%) !important;
         width: auto !important;
         max-width: none !important;
         z-index: 980 !important;
         display: flex !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+
+      .sticky-mini-player.visible,
+      .sticky-mini-player.visible.expanded,
+      .sticky-mini-player.visible.mobile-fixed-bar {
+        transform: none !important;
         opacity: 1 !important;
         visibility: visible !important;
         pointer-events: auto !important;
