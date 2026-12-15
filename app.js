@@ -184,6 +184,16 @@ function getBannerDurationSeconds(banner) {
   return DEFAULT_BANNER_SECONDS;
 }
 
+function isBannerNewTab(banner) {
+  if (!banner) return false;
+  return Boolean(
+    banner.openInNewTab === true ||
+    banner.newTab === true ||
+    banner.targetBlank === true ||
+    String(banner.target || "").toLowerCase().trim() === "_blank"
+  );
+}
+
 function isSportArticleItem(item) {
   if (!item) return false;
   const sec = String(item.section || "").toLowerCase().trim();
@@ -261,7 +271,7 @@ function getBannerList() {
     : getActiveItems(FALLBACK_CONTENT.banners || []);
   const manualBanners = [...rawList]
     .filter(b => b && (b.image || b.title))
-    .sort((a, b) => (a.order || 0) - (b.order || 0));
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const autoSlides = buildSpotlightRssSlides();
   return [...manualBanners, ...autoSlides];
 }
@@ -406,6 +416,8 @@ let bannerTimerId = null;
 let bannerRafId = null;
 let bannerSlideStartMs = 0;
 let bannerSlideDurationMs = DEFAULT_BANNER_SECONDS * 1000;
+let bannerElapsedBeforePauseMs = 0;
+let isBannerHovered = false;
 
 function guessArtworkMimeType(url) {
   const clean = String(url || "").toLowerCase().split("?")[0];
@@ -1142,6 +1154,10 @@ async function recordSiteVisitAndPresence() {
 function isCleanBanner(banner) {
   if (!banner) return false;
   const mode = String(banner.mode || banner.type || banner.layout || "").toLowerCase().trim();
+  const hasTag = Boolean(String(banner.tag || "").trim());
+  const hasTitle = Boolean(String(banner.title || "").trim());
+  const hasButton = Boolean(String(banner.buttonText || "").trim());
+  if (!hasTag && !hasTitle && !hasButton) return true;
   return Boolean(
     banner.clean === true ||
     banner.imageOnly === true ||
@@ -1167,6 +1183,68 @@ function clearBannerTimers() {
   }
 }
 
+function startBannerCountdown(totalSlides, activeIdx, remainingMs) {
+  clearBannerTimers();
+  if (totalSlides <= 1) return;
+
+  const safeRemaining = Math.max(150, remainingMs);
+  bannerSlideStartMs = performance.now();
+
+  const tick = now => {
+    const heroSection = document.querySelector(".hero-section");
+    const segs = heroSection ? Array.from(heroSection.querySelectorAll(".hero-progress-seg")) : [];
+    const activeSeg = segs[activeIdx];
+    const activeFill = activeSeg ? activeSeg.querySelector(".hero-progress-fill") : null;
+    if (!activeFill) return;
+
+    const elapsedSinceResume = now - bannerSlideStartMs;
+    const totalElapsed = bannerElapsedBeforePauseMs + elapsedSinceResume;
+    const pct = Math.max(0, Math.min(100, (totalElapsed / bannerSlideDurationMs) * 100));
+    activeFill.style.width = `${pct}%`;
+
+    if (totalElapsed < bannerSlideDurationMs && !isBannerHovered) {
+      bannerRafId = requestAnimationFrame(tick);
+    }
+  };
+
+  bannerRafId = requestAnimationFrame(tick);
+  bannerTimerId = setTimeout(() => {
+    stepBanner(1);
+  }, safeRemaining);
+}
+
+function pauseBannerTimer() {
+  if (isBannerHovered) return;
+  isBannerHovered = true;
+  if (bannerTimerId || bannerRafId) {
+    bannerElapsedBeforePauseMs = Math.min(
+      bannerSlideDurationMs,
+      bannerElapsedBeforePauseMs + Math.max(0, performance.now() - bannerSlideStartMs)
+    );
+  }
+  clearBannerTimers();
+}
+
+function resumeBannerTimer() {
+  if (!isBannerHovered) return;
+  isBannerHovered = false;
+  const list = getBannerList();
+  if (list.length <= 1) return;
+  const remaining = bannerSlideDurationMs - bannerElapsedBeforePauseMs;
+  if (remaining <= 100) {
+    stepBanner(1);
+  } else {
+    startBannerCountdown(list.length, state.currentBanner, remaining);
+  }
+}
+
+function bindHeroHoverPause(heroSection) {
+  if (!heroSection || heroSection.dataset.hoverPauseBound === "1") return;
+  heroSection.dataset.hoverPauseBound = "1";
+  heroSection.addEventListener("mouseenter", pauseBannerTimer);
+  heroSection.addEventListener("mouseleave", resumeBannerTimer);
+}
+
 function syncBannerProgressBar(totalSlides, activeIdx, durationMs) {
   const heroSection = document.querySelector(".hero-section");
   if (!heroSection || totalSlides <= 0) return;
@@ -1188,7 +1266,7 @@ function syncBannerProgressBar(totalSlides, activeIdx, durationMs) {
   if (track.children.length !== totalSlides) {
     track.innerHTML = Array.from({ length: totalSlides }, (_, idx) => `
       <button type="button" class="hero-progress-seg" data-banner-index="${idx}" aria-label="Ir para destaque ${idx + 1}">
-        <span class="hero-progress-fill"></span>
+        <span class="hero-progress-fill" style="background:linear-gradient(90deg, #0524a2 0%, #053d94 55%, #2563eb 100%);box-shadow:0 0 8px rgba(37,99,235,0.45)"></span>
       </button>
     `).join("");
   }
@@ -1199,32 +1277,22 @@ function syncBannerProgressBar(totalSlides, activeIdx, durationMs) {
     seg.classList.toggle("is-done", idx < activeIdx);
     seg.classList.toggle("is-active", idx === activeIdx);
     if (fill) {
+      fill.style.background = "linear-gradient(90deg, #0524a2 0%, #053d94 55%, #2563eb 100%)";
+      fill.style.boxShadow = "0 0 8px rgba(37, 99, 235, 0.45)";
       if (idx < activeIdx) {
         fill.style.width = "100%";
-      } else if (idx > activeIdx) {
-        fill.style.width = "0%";
       } else {
         fill.style.width = "0%";
       }
     }
   });
 
-  bannerSlideStartMs = performance.now();
   bannerSlideDurationMs = Math.max(2000, durationMs);
+  bannerElapsedBeforePauseMs = 0;
 
-  const tick = now => {
-    const activeSeg = segs[activeIdx];
-    const activeFill = activeSeg ? activeSeg.querySelector(".hero-progress-fill") : null;
-    if (!activeFill) return;
-    const elapsed = now - bannerSlideStartMs;
-    const pct = Math.max(0, Math.min(100, (elapsed / bannerSlideDurationMs) * 100));
-    activeFill.style.width = `${pct}%`;
-    if (elapsed < bannerSlideDurationMs) {
-      bannerRafId = requestAnimationFrame(tick);
-    }
-  };
-
-  bannerRafId = requestAnimationFrame(tick);
+  if (!isBannerHovered) {
+    startBannerCountdown(totalSlides, activeIdx, bannerSlideDurationMs);
+  }
 }
 
 function scheduleNextBannerSlide(list) {
@@ -1233,9 +1301,6 @@ function scheduleNextBannerSlide(list) {
   const current = list[state.currentBanner] || list[0];
   const durationMs = getBannerDurationSeconds(current) * 1000;
   syncBannerProgressBar(list.length, state.currentBanner, durationMs);
-  bannerTimerId = setTimeout(() => {
-    stepBanner(1);
-  }, durationMs);
 }
 
 function renderBanners() {
@@ -1243,6 +1308,8 @@ function renderBanners() {
     const heroSection = document.querySelector(".hero-section");
     const container = document.getElementById("heroSlides");
     if (!container) return;
+
+    bindHeroHoverPause(heroSection);
 
     const staleFixed = document.getElementById("heroFixedControls");
     if (staleFixed) staleFixed.remove();
@@ -1274,20 +1341,41 @@ function renderBanners() {
     container.innerHTML = list.map((b, idx) => {
       const cleanMode = isCleanBanner(b);
       const isActive = idx === state.currentBanner;
-      const articleAttr = b.articleId ? `data-article-id="${String(b.articleId).replace(/"/g, "&quot;")}"` : "";
+      const tagText = String(b.tag || "").trim();
+      const titleText = String(b.title || "").trim();
+      const buttonText = String(b.buttonText || "").trim();
+      const buttonLink = String(b.buttonLink || "").trim();
+      const newTab = isBannerNewTab(b);
+      const targetAttr = newTab ? `target="_blank" rel="noopener noreferrer"` : "";
+      const articleAttr = (!newTab && b.articleId) ? `data-article-id="${String(b.articleId).replace(/"/g, "&quot;")}"` : "";
+      const hasActions = Boolean(buttonText || showArrows);
+
+      const cleanClickableHref = cleanMode && buttonLink ? buttonLink : "";
+      const imgHtml = `<img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${titleText || "Destaque"}">`;
+
       return `
         <div class="hero-slide ${isActive ? "active is-entering" : ""} ${cleanMode ? "hero-slide--clean" : ""}" data-anim-seq="${isActive ? animKey : 0}">
-          <img class="hero-bg" src="${getSafeImageUrl(b.image)}" ${getFallbackLogoAttr()} alt="${b.title || "Destaque"}">
-          ${cleanMode ? "" : `
+          ${cleanClickableHref
+            ? `<a href="${cleanClickableHref}" ${targetAttr} ${articleAttr} style="display:block;width:100%;height:100%">${imgHtml}</a>`
+            : imgHtml}
+          ${cleanMode ? (showArrows ? `
+            <div class="container" style="pointer-events:none">
+              <div class="hero-content">
+                <div class="hero-actions" style="pointer-events:auto">${arrowsHtml}</div>
+              </div>
+            </div>
+          ` : "") : `
             <div class="hero-overlay"></div>
             <div class="container">
               <div class="hero-content">
-                <span class="hero-tag">${b.tag || "DESTAQUE"}</span>
-                <h1 class="hero-title">${b.title || "Radar FM 87.9"}</h1>
-                <div class="hero-actions">
-                  <a href="${b.buttonLink || "#promocoes"}" ${articleAttr} class="btn-royal-pill">${b.buttonText || "SAIBA MAIS"}</a>
-                  ${arrowsHtml}
-                </div>
+                ${tagText ? `<span class="hero-tag">${tagText}</span>` : ""}
+                ${titleText ? `<h1 class="hero-title">${titleText}</h1>` : ""}
+                ${hasActions ? `
+                  <div class="hero-actions">
+                    ${buttonText ? `<a href="${buttonLink || "#promocoes"}" ${targetAttr} ${articleAttr} class="btn-royal-pill">${buttonText}</a>` : ""}
+                    ${arrowsHtml}
+                  </div>
+                ` : ""}
               </div>
             </div>
           `}
@@ -2539,8 +2627,16 @@ function applySettingsToDom() {
   setText("barState", activeUf);
   setText("barCityFreq", activeCity);
   setText("miniBarCity", activeCity);
-  setText("maniacosHeading", s.promoClubTitle || "Radar Maníacos");
-  setText("maniacosSub", s.promoClubSubtitle || "");
+
+  const rawClubTitle = String(s.promoClubTitle || "").trim();
+  const normalizedClubTitle = !rawClubTitle || rawClubTitle.toLowerCase() === "radar maníacos"
+    ? "Promoções da Radar"
+    : rawClubTitle;
+  setText("maniacosHeading", normalizedClubTitle);
+  if (s.promoClubSubtitle && String(s.promoClubSubtitle).trim()) {
+    setText("maniacosSub", String(s.promoClubSubtitle).trim());
+  }
+
   setText("feedHandleLink", s.instagramHandle || "@radartvmg");
 
   const feedLink = document.getElementById("feedHandleLink");
@@ -2787,6 +2883,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const link = event.target.closest("a[href]");
     if (!link) return;
+    if (link.getAttribute("target") === "_blank") return;
     const rawHref = link.getAttribute("href") || "";
 
     const explicitArticleId = link.getAttribute("data-article-id");
@@ -2918,7 +3015,7 @@ document.addEventListener("DOMContentLoaded", () => {
         createdAt: Date.now()
       });
       e.target.reset();
-      showToast("Cadastro realizado com sucesso no Radar Maníacos.");
+      showToast("Cadastro realizado com sucesso nas Promoções da Radar.");
     } catch (err) {
       showToast("Não foi possível concluir o cadastro agora.");
     }
