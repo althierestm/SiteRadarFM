@@ -32,6 +32,21 @@ function escapeAttr(val) {
     .replace(/>/g, "&gt;");
 }
 
+function formatBannerDestinationLabel(rawLink) {
+  const clean = String(rawLink || "").trim();
+  if (!clean) return `<span style="color:var(--muted)">—</span>`;
+  if (clean.startsWith("#")) {
+    return `<span class="badge-pill">${escapeAttr(clean)}</span>`;
+  }
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.replace(/^www\./i, "");
+    return `<span class="badge-pill" title="${escapeAttr(clean)}">${escapeAttr(host || "Link externo")}</span>`;
+  } catch (_) {
+    return `<span class="badge-pill" title="${escapeAttr(clean)}">Link</span>`;
+  }
+}
+
 function getBrasiliaDateKey(dateObj = new Date()) {
   const brDate = new Date(dateObj.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
   const y = brDate.getFullYear();
@@ -1212,39 +1227,46 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('banners')">Novo Banner</button>
         </div>
         <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px">Arraste uma linha para reordenar os slides ou use as setas. Título, etiqueta e botão são opcionais.</p>
-        <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Tempo</th><th>Destino</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
-          <tbody id="bannersSortableTbody">
-            ${sortedBanners.map((b, idx) => {
-              const isHidden = Boolean(b.hidden === true || b.visible === false);
-              const tagText = String(b.tag || "").trim();
-              const titleText = String(b.title || "").trim();
-              const durVal = Number(b.durationSeconds ?? b.duration ?? 7) || 7;
-              const newTab = Boolean(b.openInNewTab || b.newTab || b.targetBlank);
-              const linkText = String(b.buttonLink || "").trim();
-              return `
-                <tr data-banner-idx="${idx}">
-                  <td style="white-space:nowrap">
-                    <span style="margin-right:6px;color:var(--muted);font-weight:700">☰ ${idx + 1}</span>
-                    <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === 0 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx - 1})">↑</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === sortedBanners.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx + 1})">↓</button>
-                  </td>
-                  <td><img class="thumb-mini" src="${b.image}" alt=""></td>
-                  <td>${tagText ? `<span class="badge-pill">${escapeAttr(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
-                  <td>${titleText ? `<strong>${escapeAttr(titleText)}</strong>` : `<span style="color:var(--muted);font-size:0.78rem">Apenas imagem</span>`}</td>
-                  <td><span class="badge-pill">${durVal}s</span></td>
-                  <td style="font-size:0.78rem">${linkText ? `${escapeAttr(linkText)}${newTab ? ` <span class="badge-pill">Nova aba</span>` : ""}` : `<span style="color:var(--muted)">—</span>`}</td>
-                  <td>${getValidityBadgeHtml(b, nowMs)}</td>
-                  <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
-                    <button class="btn-secondary" onclick='openCollectionModal("banners", ${escapeAttr(JSON.stringify(b))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
-                  </td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
+        <div style="overflow-x:auto">
+          <table class="data-table">
+            <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Tempo</th><th>Destino</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
+            <tbody id="bannersSortableTbody">
+              ${sortedBanners.map((b, idx) => {
+                const isHidden = Boolean(b.hidden === true || b.visible === false);
+                const tagText = String(b.tag || "").trim();
+                const titleText = String(b.title || "").trim();
+                const durVal = Number(b.durationSeconds ?? b.duration ?? 7) || 7;
+                const newTab = Boolean(b.openInNewTab || b.newTab || b.targetBlank);
+                const linkText = String(b.buttonLink || "").trim();
+                const destHtml = linkText
+                  ? `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${formatBannerDestinationLabel(linkText)}${newTab ? `<span class="badge-pill">Nova aba</span>` : ""}</span>`
+                  : `<span style="color:var(--muted)">—</span>`;
+                return `
+                  <tr data-banner-idx="${idx}">
+                    <td style="white-space:nowrap">
+                      <span style="margin-right:6px;color:var(--muted);font-weight:700">☰ ${idx + 1}</span>
+                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === 0 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx - 1})">↑</button>
+                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === sortedBanners.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx + 1})">↓</button>
+                    </td>
+                    <td><img class="thumb-mini" src="${b.image}" alt=""></td>
+                    <td>${tagText ? `<span class="badge-pill">${escapeAttr(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
+                    <td>${titleText ? `<strong>${escapeAttr(titleText)}</strong>` : `<span style="color:var(--muted);font-size:0.78rem">Apenas imagem</span>`}</td>
+                    <td><span class="badge-pill">${durVal}s</span></td>
+                    <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${destHtml}</td>
+                    <td>${getValidityBadgeHtml(b, nowMs)}</td>
+                    <td style="white-space:nowrap">
+                      <div style="display:flex;gap:6px;flex-wrap:nowrap">
+                        <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                        <button class="btn-secondary" onclick='openCollectionModal("banners", ${escapeAttr(JSON.stringify(b))})'>Editar</button>
+                        <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
     bindBannerTableDragAndDrop(container);
