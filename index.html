@@ -741,8 +741,10 @@
         padding: 0 !important;
         overflow: hidden !important;
         position: relative !important;
-        justify-content: flex-start !important;
-        background: #051654 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: #f4f6fb !important;
       }
 
       .phone-frame.phone-frame-screenshot .phone-notch {
@@ -759,8 +761,8 @@
         height: 100% !important;
         max-width: none !important;
         max-height: none !important;
-        object-fit: cover !important;
-        object-position: top center !important;
+        object-fit: contain !important;
+        object-position: center center !important;
         border-radius: 26px !important;
         display: block !important;
       }
@@ -1137,6 +1139,16 @@
             <a href="https://youtube.com/@radartvmg" target="_blank" rel="noopener" class="social-icon-circle" aria-label="YouTube" id="footerYtLink">
               <i class="fa-brands fa-youtube" aria-hidden="true"></i>
             </a>
+            <a href="https://www.radios.com.br/aovivo/radio-radar-fm/298321" 
+   target="_blank" 
+   rel="noopener" 
+   class="social-icon-circle" 
+   aria-label="Radios.com.br"
+   id="footerRadiosLink">
+    <img src="https://static.radios.com.br/img/logo-radiosnet-512-transparent.png"
+         alt="Radios.com.br"
+         aria-hidden="true">
+</a>
           </div>
 
           <div class="footer-cta-row">
