@@ -151,14 +151,14 @@
       flex-wrap: wrap;
     }
     .cms-topbar h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.25rem; font-weight: 800; }
-    .cms-content { padding: 28px; max-width: 1180px; width: 100%; }
+    .cms-content { padding: 28px; max-width: 1380px; width: 100%; }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 24px; }
     .kpi-card { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
     .kpi-card span { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
     .kpi-card strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.75rem; display: block; margin-top: 6px; color: var(--primary); }
 
-    .panel-card { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-bottom: 20px; }
+    .panel-card { background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-bottom: 20px; overflow-x: auto; }
     .panel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
     .panel-header h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.05rem; font-weight: 800; }
 
@@ -211,12 +211,12 @@
     }
 
     .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    .data-table th { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
+    .data-table th { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; white-space: nowrap; }
     .data-table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
     #bannersSortableTbody tr[draggable="true"]:hover { background: #f8fafc; }
     #bannersSortableTbody tr[draggable="true"]:active { cursor: grabbing; }
     .thumb-mini { width: 64px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
-    .badge-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: #eef2ff; color: var(--primary); }
+    .badge-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: #eef2ff; color: var(--primary); white-space: nowrap; }
     .badge-like { background: #dcfce7; color: #15803d; }
     .badge-dislike { background: #fee2e2; color: #b91c1c; }
 
