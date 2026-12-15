@@ -723,24 +723,48 @@
           </div>
 
           <div class="app-mockup-visual">
-            <div class="phone-frame">
+            <div class="phone-frame phone-frame-screenshot">
               <div class="phone-notch"></div>
-              <div>
-                <div style="font-size:0.7rem;font-weight:800;letter-spacing:0.1em;opacity:0.85;margin-bottom:12px">87.9 FM MURIAÉ</div>
-                <img class="phone-screen-logo" src="https://radarfm.vercel.app/Logo/logo%20RadarFM.png" alt="Radar FM App">
-              </div>
-              <div>
-                <div class="phone-wave-bars" style="justify-content:center;margin-bottom:10px">
-                  <span></span><span></span><span></span><span></span><span></span>
-                </div>
-                <div style="font-family:var(--font-display);font-weight:800;font-size:0.9rem">TRANSMISSÃO AO VIVO</div>
-                <div style="font-size:0.74rem;opacity:0.85">Qualidade Digital HD</div>
-              </div>
+              <img
+                src="/Logo/Radar%20Radios%20App.png"
+                alt="Captura de tela do aplicativo Radar Rádios"
+                class="phone-app-screenshot"
+              >
             </div>
           </div>
         </div>
       </div>
     </section>
+
+    <style>
+      .phone-frame.phone-frame-screenshot {
+        padding: 0 !important;
+        overflow: hidden !important;
+        position: relative !important;
+        justify-content: flex-start !important;
+        background: #051654 !important;
+      }
+
+      .phone-frame.phone-frame-screenshot .phone-notch {
+        position: absolute !important;
+        top: 10px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        z-index: 5 !important;
+        margin: 0 !important;
+      }
+
+      .phone-frame.phone-frame-screenshot .phone-app-screenshot {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+        object-fit: cover !important;
+        object-position: top center !important;
+        border-radius: 26px !important;
+        display: block !important;
+      }
+    </style>
 
     <section class="maniacos-band" id="radar-maniacos">
       <div class="container">
@@ -1113,16 +1137,6 @@
             <a href="https://youtube.com/@radartvmg" target="_blank" rel="noopener" class="social-icon-circle" aria-label="YouTube" id="footerYtLink">
               <i class="fa-brands fa-youtube" aria-hidden="true"></i>
             </a>
-            <a href="https://www.radios.com.br/aovivo/radio-radar-fm/298321" 
-   target="_blank" 
-   rel="noopener" 
-   class="social-icon-circle" 
-   aria-label="Radios.com.br"
-   id="footerRadiosLink">
-    <img src="https://static.radios.com.br/img/logo-radiosnet-512-transparent.png"
-         alt="Radios.com.br"
-         aria-hidden="true">
-</a>
           </div>
 
           <div class="footer-cta-row">
