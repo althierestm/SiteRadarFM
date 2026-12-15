@@ -123,6 +123,85 @@ async function toggleItemHidden(col, id, currentHidden) {
   }
 }
 
+function getSortedBanners() {
+  return adminState.banners
+    .slice()
+    .sort((a, b) => (Number(a.order ?? 0) - Number(b.order ?? 0)));
+}
+
+async function persistBannerOrder(orderedBanners) {
+  try {
+    for (let i = 0; i < orderedBanners.length; i++) {
+      const b = orderedBanners[i];
+      if (!b || !b.id) continue;
+      const nextOrder = i + 1;
+      b.order = nextOrder;
+      await db.collection("banners").doc(b.id).update({ order: nextOrder });
+    }
+    notify("Ordem dos banners atualizada.");
+  } catch (err) {
+    notify("Erro ao salvar ordem dos banners.");
+  }
+}
+
+async function moveBannerInList(fromIdx, toIdx) {
+  const list = getSortedBanners();
+  if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length || fromIdx === toIdx) {
+    return;
+  }
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved);
+  adminState.banners = list;
+  renderActiveTab();
+  await persistBannerOrder(list);
+}
+
+function bindBannerTableDragAndDrop(container) {
+  const tbody = container.querySelector("#bannersSortableTbody");
+  if (!tbody) return;
+
+  let draggedIdx = null;
+  const rows = Array.from(tbody.querySelectorAll("tr[data-banner-idx]"));
+
+  rows.forEach(row => {
+    row.setAttribute("draggable", "true");
+    row.style.cursor = "grab";
+
+    row.addEventListener("dragstart", () => {
+      draggedIdx = Number(row.dataset.bannerIdx);
+      row.style.opacity = "0.55";
+    });
+
+    row.addEventListener("dragend", () => {
+      row.style.opacity = "";
+      rows.forEach(r => {
+        r.style.borderTop = "";
+        r.style.borderBottom = "";
+      });
+    });
+
+    row.addEventListener("dragover", e => {
+      e.preventDefault();
+      row.style.borderTop = "2px solid var(--primary, #0524a2)";
+    });
+
+    row.addEventListener("dragleave", () => {
+      row.style.borderTop = "";
+    });
+
+    row.addEventListener("drop", async e => {
+      e.preventDefault();
+      row.style.borderTop = "";
+      const targetIdx = Number(row.dataset.bannerIdx);
+      if (draggedIdx !== null && draggedIdx !== targetIdx) {
+        const idxToMove = draggedIdx;
+        draggedIdx = null;
+        await moveBannerInList(idxToMove, targetIdx);
+      }
+    });
+  });
+}
+
 function getLast7DaysKeys() {
   const keys = [];
   for (let i = 6; i >= 0; i--) {
@@ -449,27 +528,56 @@ function openCollectionModal(col, item = null) {
 
   if (col === "banners") {
     titleEl.textContent = isEdit ? "Editar Banner Principal" : "Novo Banner Principal";
+    const defaultOrder = isEdit
+      ? (item?.order ?? 1)
+      : (adminState.banners.reduce((max, b) => Math.max(max, Number(b.order || 0)), 0) + 1);
+    const currentDurationSec = Number(
+      item?.durationSeconds ??
+      item?.slideDurationSeconds ??
+      item?.durationSec ??
+      item?.duration ??
+      item?.seconds ??
+      7
+    ) || 7;
+    const isNewTab = Boolean(
+      item?.openInNewTab === true ||
+      item?.newTab === true ||
+      item?.targetBlank === true ||
+      String(item?.target || "").toLowerCase().trim() === "_blank"
+    );
+
     form.innerHTML = `
-      <div class="field-group"><label>Etiqueta Superior</label><input class="field-input" id="f_tag" value="${escapeAttr(item?.tag || "PROMOÇÃO")}" required></div>
-      <div class="field-group"><label>Título Principal</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
+      <div class="field-group"><label>Etiqueta Superior (opcional)</label><input class="field-input" id="f_tag" value="${escapeAttr(item?.tag || "")}" placeholder="Deixe vazio para slide sem etiqueta"></div>
+      <div class="field-group"><label>Título Principal (opcional)</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" placeholder="Deixe vazio para exibir apenas a imagem"></div>
       <div class="form-grid-2">
-        <div class="field-group"><label>Texto do Botão</label><input class="field-input" id="f_btn" value="${escapeAttr(item?.buttonText || "VER PROMOÇÃO")}" required></div>
-        <div class="field-group"><label>Link de Destino</label><input class="field-input" id="f_link" value="${escapeAttr(item?.buttonLink || "#promocoes")}" required></div>
+        <div class="field-group"><label>Texto do Botão (opcional)</label><input class="field-input" id="f_btn" value="${escapeAttr(item?.buttonText || "")}" placeholder="Ex.: VER PROMOÇÃO (opcional)"></div>
+        <div class="field-group"><label>Link de Destino (opcional)</label><input class="field-input" id="f_link" value="${escapeAttr(item?.buttonLink || "")}" placeholder="https://... ou #promocoes"></div>
+      </div>
+      <div class="field-group" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="f_newTab" ${isNewTab ? "checked" : ""}>
+        <label for="f_newTab" style="margin:0">Abrir link em nova aba</label>
       </div>
       ${imageInputBlock("f_img", "Imagem de Fundo (16:9)", item?.image || "")}
-      <div class="field-group"><label>Ordem de Exibição</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
+      <div class="form-grid-2">
+        <div class="field-group"><label>Tempo do Slide (segundos)</label><input type="number" min="2" max="120" class="field-input" id="f_duration" value="${escapeAttr(currentDurationSec)}" required></div>
+        <div class="field-group"><label>Ordem de Exibição</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(defaultOrder)}"></div>
+      </div>
       ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Banner</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
       try {
+        const durNum = Number(document.getElementById("f_duration").value);
+        const safeDuration = Number.isFinite(durNum) && durNum >= 2 && durNum <= 120 ? durNum : 7;
         const payload = {
-          tag: document.getElementById("f_tag").value,
-          title: document.getElementById("f_title").value,
-          buttonText: document.getElementById("f_btn").value,
-          buttonLink: document.getElementById("f_link").value,
-          image: document.getElementById("f_img").value,
+          tag: (document.getElementById("f_tag").value || "").trim(),
+          title: (document.getElementById("f_title").value || "").trim(),
+          buttonText: (document.getElementById("f_btn").value || "").trim(),
+          buttonLink: (document.getElementById("f_link").value || "").trim(),
+          openInNewTab: Boolean(document.getElementById("f_newTab").checked),
+          image: (document.getElementById("f_img").value || "").trim(),
+          durationSeconds: safeDuration,
           order: Number(document.getElementById("f_order").value),
           ...readValidityPayload()
         };
@@ -1096,23 +1204,36 @@ function renderActiveTab() {
   }
 
   if (tab === "banners") {
+    const sortedBanners = getSortedBanners();
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Banners Principais do Topo (Hero)</h2>
           <button class="btn-primary" onclick="openCollectionModal('banners')">Novo Banner</button>
         </div>
+        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px">Arraste uma linha para reordenar os slides ou use as setas. Título, etiqueta e botão são opcionais.</p>
         <table class="data-table">
-          <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
-          <tbody>
-            ${adminState.banners.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(b => {
+          <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Tempo</th><th>Destino</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
+          <tbody id="bannersSortableTbody">
+            ${sortedBanners.map((b, idx) => {
               const isHidden = Boolean(b.hidden === true || b.visible === false);
+              const tagText = String(b.tag || "").trim();
+              const titleText = String(b.title || "").trim();
+              const durVal = Number(b.durationSeconds ?? b.duration ?? 7) || 7;
+              const newTab = Boolean(b.openInNewTab || b.newTab || b.targetBlank);
+              const linkText = String(b.buttonLink || "").trim();
               return `
-                <tr>
-                  <td>${b.order || 1}</td>
+                <tr data-banner-idx="${idx}">
+                  <td style="white-space:nowrap">
+                    <span style="margin-right:6px;color:var(--muted);font-weight:700">☰ ${idx + 1}</span>
+                    <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === 0 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx - 1})">↑</button>
+                    <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === sortedBanners.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx + 1})">↓</button>
+                  </td>
                   <td><img class="thumb-mini" src="${b.image}" alt=""></td>
-                  <td><span class="badge-pill">${b.tag}</span></td>
-                  <td><strong>${b.title}</strong></td>
+                  <td>${tagText ? `<span class="badge-pill">${escapeAttr(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
+                  <td>${titleText ? `<strong>${escapeAttr(titleText)}</strong>` : `<span style="color:var(--muted);font-size:0.78rem">Apenas imagem</span>`}</td>
+                  <td><span class="badge-pill">${durVal}s</span></td>
+                  <td style="font-size:0.78rem">${linkText ? `${escapeAttr(linkText)}${newTab ? ` <span class="badge-pill">Nova aba</span>` : ""}` : `<span style="color:var(--muted)">—</span>`}</td>
                   <td>${getValidityBadgeHtml(b, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
                     <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
@@ -1126,6 +1247,7 @@ function renderActiveTab() {
         </table>
       </div>
     `;
+    bindBannerTableDragAndDrop(container);
   }
 
   if (tab === "promos") {
