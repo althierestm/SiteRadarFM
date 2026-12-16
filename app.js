@@ -2251,6 +2251,8 @@ let readerSwapTimer = null;
 function renderArticleReader(articleId, shouldScroll = true) {
   const homeSec = document.getElementById("portalHomeSections");
   const readerSec = document.getElementById("articleReaderSection");
+  const privacySec = document.getElementById("privacyPolicySection");
+  const radarOverlay = document.getElementById("radar-modal-overlay");
   if (!homeSec || !readerSec) return;
 
   const item = findArticleById(articleId);
@@ -2265,6 +2267,10 @@ function renderArticleReader(articleId, shouldScroll = true) {
     applySeoForArticle(null);
     const titleResetEl = document.getElementById("readerTitle");
     if (titleResetEl) titleResetEl.style.color = "";
+    if (privacySec) {
+      privacySec.style.opacity = "0";
+      privacySec.style.display = "none";
+    }
     homeSec.style.display = "";
     requestAnimationFrame(() => {
       homeSec.style.opacity = "1";
@@ -2272,6 +2278,16 @@ function renderArticleReader(articleId, shouldScroll = true) {
     readerSec.style.opacity = "0";
     readerSec.style.display = "none";
     return;
+  }
+
+  if (radarOverlay && !radarOverlay.hidden) {
+    radarOverlay.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  if (privacySec && privacySec.style.display !== "none") {
+    privacySec.style.opacity = "0";
+    privacySec.style.display = "none";
   }
 
   applySeoForArticle(item);
