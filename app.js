@@ -620,6 +620,28 @@ async function registerArticleView(item) {
   } catch (e) {}
 }
 
+function stripShareButtonTexts() {
+  const shareBar = document.querySelector(".article-share-bar");
+  if (shareBar) {
+    shareBar.querySelectorAll(".article-share-label, #copyArticleLinkLabel").forEach(el => {
+      el.textContent = "";
+    });
+  }
+
+  document.querySelectorAll("[data-share-channel], [data-copy-article-link='true']").forEach(btn => {
+    btn.querySelectorAll("span:not([data-icon]), small").forEach(el => {
+      if (!el.querySelector("svg, i")) {
+        el.remove();
+      }
+    });
+    Array.from(btn.childNodes).forEach(node => {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+        node.textContent = "";
+      }
+    });
+  });
+}
+
 async function copyTextToClipboard(text) {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
     try {
@@ -654,15 +676,7 @@ async function handleShareCurrentArticle(channel) {
 
   if (channel === "copy") {
     const copied = await copyTextToClipboard(shareUrl);
-    const labelEl = document.getElementById("copyArticleLinkLabel");
     if (copied) {
-      if (labelEl) {
-        const prev = labelEl.textContent;
-        labelEl.textContent = "Link copiado!";
-        setTimeout(() => {
-          labelEl.textContent = prev || "Copiar link";
-        }, 2200);
-      }
       showToast("Link da matéria copiado para a área de transferência.");
     } else {
       showToast("Não foi possível copiar o link automaticamente.");
@@ -2158,7 +2172,7 @@ function renderArticleReader(articleId, shouldScroll = true) {
   }
 
   applySeoForArticle(item);
-  syncArticleViewsDisplay(item.id);
+  stripShareButtonTexts();
   registerArticleView(item);
 
   const mainTheme = getCategoryTheme(item, item.badge || "");
@@ -2997,6 +3011,7 @@ document.addEventListener("DOMContentLoaded", () => {
     state.userLocation = cachedLoc;
   }
 
+  stripShareButtonTexts();
   initLockScreenMediaSessionHandlers();
   applySettingsToDom();
   renderBanners();
