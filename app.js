@@ -15,10 +15,88 @@ const FALLBACK_CONTENT = typeof DEFAULT_CONTENT === "object" && DEFAULT_CONTENT 
 const MOBILE_BREAKPOINT_PX = 768;
 const DEFAULT_BANNER_SECONDS = 7;
 const AUTO_SPOTLIGHT_REFRESH_MS = 8 * 60 * 60 * 1000;
+const RSS_ARCHIVE_STORAGE_KEY = "radar_rss_archive_v1";
+const MAX_PERSISTED_RSS_ITEMS = 120;
 
 function isMobileViewport() {
   return window.innerWidth <= MOBILE_BREAKPOINT_PX;
 }
+
+function loadPersistedRssArchive() {
+  try {
+    const raw = localStorage.getItem(RSS_ARCHIVE_STORAGE_KEY);
+    if (!raw) {
+      return { ultimas: [], musica: [], institucional: [] };
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      ultimas: Array.isArray(parsed?.ultimas) ? parsed.ultimas : [],
+      musica: Array.isArray(parsed?.musica) ? parsed.musica : [],
+      institucional: Array.isArray(parsed?.institucional) ? parsed.institucional : []
+    };
+  } catch (e) {
+    return { ultimas: [], musica: [], institucional: [] };
+  }
+}
+
+function savePersistedRssArchive(bucketKey, items) {
+  try {
+    const current = loadPersistedRssArchive();
+    const cleanItems = (Array.isArray(items) ? items : [])
+      .filter(item => item && item.title)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .slice(0, MAX_PERSISTED_RSS_ITEMS);
+
+    current[bucketKey] = cleanItems;
+    localStorage.setItem(RSS_ARCHIVE_STORAGE_KEY, JSON.stringify(current));
+  } catch (e) {}
+}
+
+function getRssDedupeKey(item) {
+  const link = String(item?.externalUrl || "").trim().toLowerCase();
+  if (link) return `url:${link}`;
+  const title = String(item?.title || "").trim().toLowerCase().replace(/\s+/g, " ");
+  return `title:${title}`;
+}
+
+function mergeRssItemsWithArchive(bucketKey, freshItems) {
+  const archive = loadPersistedRssArchive();
+  const existing = Array.isArray(archive[bucketKey]) ? archive[bucketKey] : [];
+  const mergedByKey = new Map();
+
+  [...(Array.isArray(freshItems) ? freshItems : []), ...existing].forEach(item => {
+    if (!item || !item.title) return;
+    const key = getRssDedupeKey(item);
+    if (!key) return;
+    const prev = mergedByKey.get(key);
+    if (!prev) {
+      mergedByKey.set(key, item);
+      return;
+    }
+    const prevLen = String(prev.content || "").length;
+    const nextLen = String(item.content || "").length;
+    const chosen = {
+      ...prev,
+      ...item,
+      id: prev.id || item.id,
+      content: nextLen >= prevLen ? item.content : prev.content,
+      subtitle: item.subtitle || prev.subtitle,
+      image: (item.image && item.image !== getFallbackImageSrc()) ? item.image : prev.image,
+      createdAt: Math.max(Number(prev.createdAt || 0), Number(item.createdAt || 0)),
+      publishedAt: Math.max(Number(prev.publishedAt || 0), Number(item.publishedAt || 0))
+    };
+    mergedByKey.set(key, chosen);
+  });
+
+  const mergedList = Array.from(mergedByKey.values())
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .slice(0, MAX_PERSISTED_RSS_ITEMS);
+
+  savePersistedRssArchive(bucketKey, mergedList);
+  return mergedList;
+}
+
+const initialRssArchive = loadPersistedRssArchive();
 
 const state = {
   settings: { ...RADAR_CONFIG.defaultSettings },
@@ -26,9 +104,9 @@ const state = {
   promos: [...(FALLBACK_CONTENT.promos || [])],
   artists: [...(FALLBACK_CONTENT.artists || [])],
   news: [...(FALLBACK_CONTENT.news || [])],
-  rssNews: [],
-  rssMusicNews: [],
-  rssSportNews: [],
+  rssNews: initialRssArchive.ultimas,
+  rssMusicNews: initialRssArchive.musica,
+  rssSportNews: initialRssArchive.institucional,
   musicPage: 0,
   musicSlideDir: 0,
   sportPage: 0,
@@ -567,21 +645,12 @@ function getArticleShareUrl(item) {
   }
 }
 
-function syncArticleViewsDisplay(articleId) {
-  const countEl = document.getElementById("readerViewsCount");
-  if (!countEl || !articleId) return;
-  const docId = buildArticleViewDocId(articleId);
-  const views = Number(state.articleViews[docId]?.views || 0);
-  countEl.textContent = views.toLocaleString("pt-BR");
-}
-
 async function registerArticleView(item) {
   if (!item || !item.id) return;
   const docId = buildArticleViewDocId(item.id);
   const sessionKey = `radar_viewed_article_${docId}`;
 
   if (sessionStorage.getItem(sessionKey)) {
-    syncArticleViewsDisplay(item.id);
     return;
   }
 
@@ -591,9 +660,10 @@ async function registerArticleView(item) {
     ...(state.articleViews[docId] || {}),
     articleId: String(item.id),
     title: item.title || "",
+    section: item.section || "",
+    source: item.isRss ? "rss" : "portal",
     views: currentLocal + 1
   };
-  syncArticleViewsDisplay(item.id);
 
   const docRef = db.collection("article_views").doc(docId);
   try {
@@ -604,6 +674,8 @@ async function registerArticleView(item) {
       tx.set(docRef, {
         articleId: String(item.id),
         title: item.title || "",
+        section: item.section || "",
+        source: item.isRss ? "rss" : "portal",
         views: next,
         updatedAt: Date.now()
       }, { merge: true });
@@ -614,17 +686,18 @@ async function registerArticleView(item) {
       ...(state.articleViews[docId] || {}),
       views: updatedViews
     };
-    if (String(state.activeArticleId) === String(item.id)) {
-      syncArticleViewsDisplay(item.id);
-    }
   } catch (e) {}
 }
 
 function stripShareButtonTexts() {
   const shareBar = document.querySelector(".article-share-bar");
   if (shareBar) {
-    shareBar.querySelectorAll(".article-share-label, #copyArticleLinkLabel").forEach(el => {
-      el.textContent = "";
+    shareBar.querySelectorAll(".article-share-label, #copyArticleLinkLabel, .article-views-count, #readerViewsCount").forEach(el => {
+      if (el.id === "readerViewsCount" || el.classList.contains("article-views-count")) {
+        el.remove();
+      } else {
+        el.textContent = "";
+      }
     });
   }
 
@@ -677,7 +750,7 @@ async function handleShareCurrentArticle(channel) {
   if (channel === "copy") {
     const copied = await copyTextToClipboard(shareUrl);
     if (copied) {
-      showToast("Link da matéria copiado para a área de transferência.");
+      showToast("Link direto copiado para a área de transferência.");
     } else {
       showToast("Não foi possível copiar o link automaticamente.");
     }
@@ -1625,6 +1698,34 @@ function extractFirstImageFromHtml(htmlString) {
   return match && match[1] ? match[1] : "";
 }
 
+function extractFullFeedHtml(entryOrNode, fallbackText = "") {
+  if (!entryOrNode) return fallbackText || "";
+
+  if (typeof entryOrNode === "object" && !Array.isArray(entryOrNode) && typeof entryOrNode.getElementsByTagName !== "function") {
+    const candidates = [
+      entryOrNode["content:encoded"],
+      entryOrNode.content,
+      entryOrNode.description,
+      entryOrNode.summary,
+      fallbackText
+    ].map(v => String(v || "").trim());
+
+    candidates.sort((a, b) => b.length - a.length);
+    return candidates[0] || "";
+  }
+
+  const encodedEl = entryOrNode.getElementsByTagName("content:encoded")[0];
+  const encodedText = encodedEl ? (encodedEl.textContent || "") : "";
+  const contentText = entryOrNode.querySelector("content")?.textContent || "";
+  const descText = entryOrNode.querySelector("description")?.textContent || "";
+  const summaryText = entryOrNode.querySelector("summary")?.textContent || "";
+
+  const candidates = [encodedText, contentText, descText, summaryText, fallbackText]
+    .map(v => String(v || "").trim());
+  candidates.sort((a, b) => b.length - a.length);
+  return candidates[0] || "";
+}
+
 function convertHtmlToStructuredText(htmlString) {
   if (!htmlString) return "";
   const prepared = String(htmlString)
@@ -1704,7 +1805,7 @@ function parseRssJsonItems(items, options = {}) {
         ? (options.sourceLabel || "MUNDO DA MÚSICA")
         : defaultSourceLabel;
 
-    const rawHtml = entry.content || entry.description || "";
+    const rawHtml = extractFullFeedHtml(entry, entry.content || entry.description || "");
     const formattedText = convertHtmlToStructuredText(rawHtml);
     const plainLead = formattedText.replace(/^>\s*/gm, "").replace(/\n+/g, " ").trim();
     const image =
@@ -1774,8 +1875,7 @@ function parseRssItems(xmlText, options = {}) {
         ? (options.sourceLabel || "MUNDO DA MÚSICA")
         : defaultSourceLabel;
 
-    const encodedContent = node.getElementsByTagName("content:encoded")[0]?.textContent || "";
-    const rawDesc = encodedContent || node.querySelector("content, description, summary")?.textContent || "";
+    const rawDesc = extractFullFeedHtml(node, "");
     const formattedText = convertHtmlToStructuredText(rawDesc);
     const plainLead = formattedText.replace(/^>\s*/gm, "").replace(/\n+/g, " ").trim();
 
@@ -1819,16 +1919,6 @@ function parseRssItems(xmlText, options = {}) {
 }
 
 async function fetchFeedArticles(targetUrl, options = {}) {
-  try {
-    const apiRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetUrl)}`);
-    if (apiRes.ok) {
-      const jsonData = await apiRes.json();
-      if (jsonData && jsonData.status === "ok" && Array.isArray(jsonData.items) && jsonData.items.length) {
-        return parseRssJsonItems(jsonData.items, options);
-      }
-    }
-  } catch (e) {}
-
   const endpoints = [
     `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
     `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
@@ -1846,22 +1936,35 @@ async function fetchFeedArticles(targetUrl, options = {}) {
       }
     } catch (e) {}
   }
+
+  try {
+    const apiRes = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetUrl)}`);
+    if (apiRes.ok) {
+      const jsonData = await apiRes.json();
+      if (jsonData && jsonData.status === "ok" && Array.isArray(jsonData.items) && jsonData.items.length) {
+        return parseRssJsonItems(jsonData.items, options);
+      }
+    }
+  } catch (e) {}
+
   return [];
 }
 
 async function fetchRssNews() {
   const targetUrl = state.settings.rssUrl || "https://www.limeiranews.com/blog-feed.xml";
   if (state.settings.enableRssNews === false || !targetUrl) {
-    state.rssNews = [];
+    state.rssNews = loadPersistedRssArchive().ultimas;
     renderNewsSections();
     return;
   }
 
-  state.rssNews = await fetchFeedArticles(targetUrl, {
+  const fetched = await fetchFeedArticles(targetUrl, {
     section: "ultimas",
     idPrefix: "rss-news",
     sourceLabel: state.settings.rssSourceLabel || "LIMEIRA NEWS"
   });
+
+  state.rssNews = mergeRssItemsWithArchive("ultimas", fetched);
 
   renderNewsSections();
   if (state.activeArticleId) renderArticleReader(state.activeArticleId, false);
@@ -1869,7 +1972,7 @@ async function fetchRssNews() {
 
 async function fetchMusicRssNews() {
   if (state.settings.enableMusicRssNews === false) {
-    state.rssMusicNews = [];
+    state.rssMusicNews = loadPersistedRssArchive().musica;
     renderNewsSections();
     renderBanners();
     return;
@@ -1890,7 +1993,7 @@ async function fetchMusicRssNews() {
     if (loadedItems.length) break;
   }
 
-  state.rssMusicNews = loadedItems.slice(0, 40);
+  state.rssMusicNews = mergeRssItemsWithArchive("musica", loadedItems).slice(0, 40);
   state.musicPage = 0;
   state.musicSlideDir = 0;
   renderNewsSections();
@@ -1900,7 +2003,7 @@ async function fetchMusicRssNews() {
 
 async function fetchSportRssNews() {
   if (state.settings.enableSportRssNews === false) {
-    state.rssSportNews = [];
+    state.rssSportNews = loadPersistedRssArchive().institucional;
     renderNewsSections();
     renderBanners();
     return;
@@ -1921,7 +2024,7 @@ async function fetchSportRssNews() {
     if (loadedItems.length) break;
   }
 
-  state.rssSportNews = loadedItems.slice(0, 40);
+  state.rssSportNews = mergeRssItemsWithArchive("institucional", loadedItems).slice(0, 40);
   state.sportPage = 0;
   state.sportSlideDir = 0;
   renderNewsSections();
@@ -2941,9 +3044,6 @@ function bindFirestoreRealtime() {
         map[d.id] = { id: d.id, ...d.data() };
       });
       state.articleViews = map;
-      if (state.activeArticleId) {
-        syncArticleViewsDisplay(state.activeArticleId);
-      }
     },
     () => {}
   );
