@@ -2605,23 +2605,9 @@ html.high-contrast #fullScheduleModalList > div > *:last-child {
   margin-bottom: 16px;
 }
 
-.article-views-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--royal-50);
-  color: var(--royal-800);
-  border: 1px solid rgba(5, 36, 162, 0.14);
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.article-views-badge strong {
-  font-weight: 800;
+.article-views-badge,
+#readerViewsCount {
+  display: none !important;
 }
 
 .article-share-bar {
@@ -2654,17 +2640,18 @@ html.high-contrast #fullScheduleModalList > div > *:last-child {
 }
 
 .share-social-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 13px;
   border-radius: 999px;
   border: 1px solid var(--border-light);
   background: #ffffff;
   color: var(--text-main);
   font-family: var(--font-display);
-  font-size: 0.76rem;
+  font-size: 0.9rem;
   font-weight: 700;
   transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -2724,12 +2711,6 @@ html.high-contrast .article-reader-card {
   background: #0b0b0b;
   color: #ffffff;
   border-color: #262626;
-}
-
-html.high-contrast .article-views-badge {
-  background: #141414;
-  color: #93c5fd;
-  border-color: #2e2e2e;
 }
 
 html.high-contrast .article-share-bar {
@@ -3143,8 +3124,16 @@ html.dark .radar-about-freq,
 }
 
 @media (max-width: 768px) {
-  body {
+  body.mobile-mini-player-active {
     padding-bottom: 84px;
+  }
+
+  body.mobile-mini-player-active .site-footer {
+    padding-bottom: 112px;
+  }
+
+  body.mobile-mini-player-active .toast-msg {
+    bottom: 84px;
   }
 
   .hero-progress-track {
@@ -3232,16 +3221,10 @@ html.dark .radar-about-freq,
   .hit-card { flex: 0 0 100%; }
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
   .on-air-card { flex-direction: column; text-align: center; }
-  .site-footer {
-    padding-bottom: 112px;
-  }
-  .toast-msg {
-    bottom: 84px;
-  }
   .article-reader-card { padding: 20px 18px; }
   .article-share-bar {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
   }
 }
 
