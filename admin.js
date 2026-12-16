@@ -32,6 +32,13 @@ function escapeAttr(val) {
     .replace(/>/g, "&gt;");
 }
 
+function getNewsViewsCount(article) {
+  if (!article) return 0;
+  const raw = article.views ?? article.viewCount ?? article.reads ?? 0;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
+}
+
 function formatBannerDestinationLabel(rawLink) {
   const clean = String(rawLink || "").trim();
   if (!clean) return `<span style="color:var(--muted)">—</span>`;
@@ -941,6 +948,7 @@ function openCollectionModal(col, item = null) {
           publishedAt: fixedPublishedAt,
           featured: document.getElementById("f_feat").checked,
           createdAt: item?.createdAt || fixedPublishedAt,
+          views: isEdit ? getNewsViewsCount(item) : 0,
           ...readValidityPayload()
         };
 
@@ -1131,6 +1139,7 @@ function renderActiveTab() {
     const total7Days = getLast7DaysKeys().reduce((acc, k) => acc + Number(adminState.dailyVisits[k] || 0), 0);
     const aggregatedVotes = getAggregatedTrackVotes();
     const totalVotes = aggregatedVotes.reduce((acc, v) => acc + v.likes + v.dislikes, 0);
+    const totalNewsViews = adminState.news.reduce((acc, n) => acc + getNewsViewsCount(n), 0);
     const metrics = getAudienceMetricsSummary();
 
     container.innerHTML = `
@@ -1144,7 +1153,10 @@ function renderActiveTab() {
       <div class="panel-card">
         <div class="panel-header">
           <h2>Gráfico de Acessos Diários (Últimos 7 Dias)</h2>
-          <span class="badge-pill">Total de Votos: ${totalVotes}</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge-pill">Leituras em Matérias: ${totalNewsViews}</span>
+            <span class="badge-pill">Total de Votos: ${totalVotes}</span>
+          </div>
         </div>
         ${renderVisitsChartHtml()}
       </div>
@@ -1313,7 +1325,7 @@ function renderActiveTab() {
           <button class="btn-primary" onclick="openCollectionModal('news')">Publicar Matéria</button>
         </div>
         <table class="data-table">
-          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Autor</th><th>Data</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Visualizações</th><th>Autor</th><th>Data</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
             ${adminState.news.slice().sort((a, b) => (b.publishedAt || b.createdAt || 0) - (a.publishedAt || a.createdAt || 0)).map(n => {
               const tags = Array.isArray(n.tags) && n.tags.length ? n.tags : [n.badge || "NOTÍCIAS"];
@@ -1321,12 +1333,14 @@ function renderActiveTab() {
                 ? n.dateLabel
                 : formatFixedBrasiliaDate(n.publishedAt || n.createdAt || Date.now());
               const isHidden = Boolean(n.hidden === true || n.visible === false);
+              const viewsCount = getNewsViewsCount(n);
               return `
                 <tr>
                   <td><img class="thumb-mini" src="${n.image}" alt=""></td>
                   <td><span class="badge-pill">${n.section || "ultimas"}</span></td>
                   <td>${tags.map(t => `<span class="badge-pill" style="margin:2px">${t}</span>`).join("")}</td>
                   <td><strong>${n.title}</strong></td>
+                  <td><span class="badge-pill">${viewsCount}</span></td>
                   <td>${n.author || "Redação Radar"}</td>
                   <td>${fixedDate}</td>
                   <td>${getValidityBadgeHtml(n, nowMs)}</td>
