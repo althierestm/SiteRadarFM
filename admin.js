@@ -20,7 +20,8 @@ const adminState = {
   dailyVisits: {},
   presenceSessions: [],
   onlineCount: 0,
-  uploadTargetInputId: null
+  uploadTargetInputId: null,
+  isUploadingImage: false
 };
 
 function escapeAttr(val) {
@@ -30,6 +31,10 @@ function escapeAttr(val) {
     .replace(/'/g, "&#39;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function escapeHtml(val) {
+  return escapeAttr(val);
 }
 
 function getNewsViewsCount(article) {
@@ -43,12 +48,12 @@ function formatBannerDestinationLabel(rawLink) {
   const clean = String(rawLink || "").trim();
   if (!clean) return `<span style="color:var(--muted)">—</span>`;
   if (clean.startsWith("#")) {
-    return `<span class="badge-pill">${escapeAttr(clean)}</span>`;
+    return `<span class="badge-pill">${escapeHtml(clean)}</span>`;
   }
   try {
     const parsed = new URL(clean);
     const host = parsed.hostname.replace(/^www\./i, "");
-    return `<span class="badge-pill" title="${escapeAttr(clean)}">${escapeAttr(host || "Link externo")}</span>`;
+    return `<span class="badge-pill" title="${escapeAttr(clean)}">${escapeHtml(host || "Link externo")}</span>`;
   } catch (_) {
     return `<span class="badge-pill" title="${escapeAttr(clean)}">Link</span>`;
   }
@@ -124,13 +129,13 @@ function getValidityBadgeHtml(item, nowMs = Date.now()) {
   const endMs = endLocal ? parseDatetimeLocalToMs(endLocal) : null;
 
   if (startMs && nowMs < startMs) {
-    return `<span class="badge-pill" style="background:#fef3c7;color:#92400e">Agendado (${formatDateTimeBr(startMs)})</span>`;
+    return `<span class="badge-pill" style="background:#fef3c7;color:#92400e">Agendado (${escapeHtml(formatDateTimeBr(startMs))})</span>`;
   }
   if (endMs && nowMs > endMs) {
-    return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Expirado (${formatDateTimeBr(endMs)})</span>`;
+    return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Expirado (${escapeHtml(formatDateTimeBr(endMs))})</span>`;
   }
   if (endMs) {
-    return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Até ${formatDateTimeBr(endMs)}</span>`;
+    return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Até ${escapeHtml(formatDateTimeBr(endMs))}</span>`;
   }
   return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Ativo</span>`;
 }
@@ -268,6 +273,10 @@ function closeEditorModal() {
 }
 
 function triggerImageUpload(targetInputId) {
+  if (adminState.isUploadingImage) {
+    notify("Aguarde o envio da imagem atual concluir.");
+    return;
+  }
   if (!adminState.settings.imgbbApiKey) {
     notify("Configure sua chave API do ImgBB na aba Configurações ou cole o link da imagem.");
     return;
@@ -280,10 +289,10 @@ function triggerImageUpload(targetInputId) {
 function imageInputBlock(id, label, value = "") {
   return `
     <div class="field-group">
-      <label>${label}</label>
+      <label>${escapeHtml(label)}</label>
       <div class="upload-row">
-        <input type="text" class="field-input" id="${id}" value="${escapeAttr(value)}" placeholder="https://..." required>
-        <button type="button" class="btn-secondary" onclick="triggerImageUpload('${id}')">Enviar Foto</button>
+        <input type="text" class="field-input" id="${escapeAttr(id)}" value="${escapeAttr(value)}" placeholder="https://..." required>
+        <button type="button" class="btn-secondary" onclick="triggerImageUpload('${escapeAttr(id)}')">Enviar Foto</button>
       </div>
     </div>
   `;
@@ -692,7 +701,7 @@ function openCollectionModal(col, item = null) {
             <button type="button" class="btn-secondary" id="f_fmtParaBtn" style="padding:4px 10px;font-size:0.74rem">Novo Parágrafo</button>
           </div>
         </div>
-        <textarea class="field-input" id="f_content" rows="7" required>${item?.content || ""}</textarea>
+        <textarea class="field-input" id="f_content" rows="7" required>${escapeHtml(item?.content || "")}</textarea>
       </div>
 
       <div class="field-group">
@@ -705,7 +714,7 @@ function openCollectionModal(col, item = null) {
 
       <div class="field-group">
         <label>HTML / Incorporar (opcional — vídeo, post, player)</label>
-        <textarea class="field-input" id="f_embed" rows="2" placeholder="Cole aqui código <iframe> ou HTML de incorporação...">${item?.embedHtml || ""}</textarea>
+        <textarea class="field-input" id="f_embed" rows="2" placeholder="Cole aqui código <iframe> ou HTML de incorporação...">${escapeHtml(item?.embedHtml || "")}</textarea>
       </div>
 
       <div class="form-grid-2">
@@ -748,7 +757,7 @@ function openCollectionModal(col, item = null) {
       }
       selectedTagsBox.innerHTML = selectedTags.map((tag, idx) => `
         <span class="badge-pill" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px">
-          <span>${idx === 0 ? "★ " : ""}${tag}</span>
+          <span>${idx === 0 ? "★ " : ""}${escapeHtml(tag)}</span>
           <button type="button" data-del-tag="${idx}" style="font-weight:800;color:inherit;line-height:1">×</button>
         </span>
       `).join("");
@@ -771,21 +780,21 @@ function openCollectionModal(col, item = null) {
         if (qKey) return tKey.includes(qKey);
         if (titleKey) {
           const words = titleKey.split(/\s+/).filter(w => w.length >= 4);
-          return words.some(w => tKey.includes(w) || w.includes(tKey.toLowerCase()));
+          return words.some(w => tKey.includes(w) || w.includes(tKey));
         }
         return true;
       }).slice(0, 8);
 
       const exactMatch = allKnown.find(tag => normalizeTagKey(tag) === qKey);
       let html = matches.map(tag => `
-        <button type="button" class="btn-secondary" data-pick-tag="${escapeAttr(tag)}" style="padding:4px 10px;font-size:0.74rem">${tag}</button>
+        <button type="button" class="btn-secondary" data-pick-tag="${escapeAttr(tag)}" style="padding:4px 10px;font-size:0.74rem">${escapeHtml(tag)}</button>
       `).join("");
 
       if (qKey && !exactMatch) {
         const typedLabel = formatTagLabel(badgeInput.value);
         html += `
           <button type="button" class="btn-secondary" data-pick-tag="${escapeAttr(typedLabel)}" style="padding:4px 10px;font-size:0.74rem;border-color:var(--primary);color:var(--primary)">
-            Criar selo "${typedLabel}"
+            Criar selo "${escapeHtml(typedLabel)}"
           </button>
         `;
       }
@@ -1031,7 +1040,7 @@ function openCollectionModal(col, item = null) {
         <div class="field-group"><label>Horário Término (HH:MM)</label><input class="field-input" id="f_end" value="${escapeAttr(item?.endTime || "12:00")}" required></div>
       </div>
       <div class="field-group"><label>Nome do Programa</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
-      <div class="field-group"><label>Descrição</label><textarea class="field-input" id="f_desc" rows="3" required>${item?.description || ""}</textarea></div>
+      <div class="field-group"><label>Descrição</label><textarea class="field-input" id="f_desc" rows="3" required>${escapeHtml(item?.description || "")}</textarea></div>
       <div class="field-group"><label>Nome do Locutor</label><input class="field-input" id="f_host" value="${escapeAttr(item?.host || "Althieres Dias")}" required></div>
       ${imageInputBlock("f_img", "Foto do Locutor", item?.hostImage || "")}
       <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
@@ -1120,8 +1129,8 @@ function runListenerRaffle() {
     box.innerHTML = `
       <div style="background:#eef2ff;border:1px solid #c7d2fe;padding:18px;border-radius:10px;margin-top:16px">
         <div style="font-size:0.75rem;font-weight:800;color:var(--primary);text-transform:uppercase">Ouvinte Sorteado</div>
-        <div style="font-size:1.15rem;font-weight:800;margin:4px 0">${winner.email}</div>
-        <div style="font-size:0.95rem;font-weight:600">WhatsApp: ${winner.phone}</div>
+        <div style="font-size:1.15rem;font-weight:800;margin:4px 0">${escapeHtml(winner.email)}</div>
+        <div style="font-size:0.95rem;font-weight:600">WhatsApp: ${escapeHtml(winner.phone)}</div>
       </div>
     `;
   }
@@ -1166,7 +1175,7 @@ function renderActiveTab() {
           <div class="panel-header"><h2>Aparelhos e Sistemas</h2></div>
           ${metrics.topOs.length ? metrics.topOs.map(([label, qty]) => `
             <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem">
-              <span>${label}</span>
+              <span>${escapeHtml(label)}</span>
               <strong>${qty}</strong>
             </div>
           `).join("") : `<p style="font-size:0.84rem;color:var(--muted)">Aguardando dados de sessões.</p>`}
@@ -1176,7 +1185,7 @@ function renderActiveTab() {
           <div class="panel-header"><h2>Países que Entraram</h2></div>
           ${metrics.topCountries.length ? metrics.topCountries.map(([country, qty]) => `
             <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem">
-              <span>${country}</span>
+              <span>${escapeHtml(country)}</span>
               <strong>${qty}</strong>
             </div>
           `).join("") : `<p style="font-size:0.84rem;color:var(--muted)">Aguardando dados de sessões.</p>`}
@@ -1186,8 +1195,8 @@ function renderActiveTab() {
       <div class="panel-card">
         <div class="panel-header"><h2>Status da Transmissão e Integrações</h2></div>
         <p style="font-size:0.9rem;color:#334155;line-height:1.7">
-          <strong>Streaming Ativo:</strong> ${adminState.settings.streamUrl}<br>
-          <strong>Metadados RDS:</strong> ${adminState.settings.rdsUrl}<br>
+          <strong>Streaming Ativo:</strong> ${escapeHtml(adminState.settings.streamUrl)}<br>
+          <strong>Metadados RDS:</strong> ${escapeHtml(adminState.settings.rdsUrl)}<br>
           <strong>Upload Direto ImgBB:</strong> ${adminState.settings.imgbbApiKey ? "Configurado e ativo" : "Aguardando chave API na aba Configurações"}
         </p>
       </div>
@@ -1215,12 +1224,12 @@ function renderActiveTab() {
           <tbody>
             ${rows.length ? rows.map(r => `
               <tr>
-                <td><strong>${r.title}</strong></td>
-                <td>${r.artist}</td>
+                <td><strong>${escapeHtml(r.title)}</strong></td>
+                <td>${escapeHtml(r.artist)}</td>
                 <td><span class="badge-pill badge-like">Like: ${r.likes}</span></td>
                 <td><span class="badge-pill badge-dislike">Deslike: ${r.dislikes}</span></td>
                 <td>
-                  <button class="btn-danger" onclick="deleteAggregatedTrackVote('${r.docIds.join(",")}')">Excluir</button>
+                  <button class="btn-danger" onclick="deleteAggregatedTrackVote('${escapeAttr(r.docIds.join(","))}')">Excluir</button>
                 </td>
               </tr>
             `).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum voto registrado ainda.</td></tr>`}
@@ -1260,17 +1269,17 @@ function renderActiveTab() {
                       <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === 0 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx - 1})">↑</button>
                       <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === sortedBanners.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx + 1})">↓</button>
                     </td>
-                    <td><img class="thumb-mini" src="${b.image}" alt=""></td>
-                    <td>${tagText ? `<span class="badge-pill">${escapeAttr(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
-                    <td>${titleText ? `<strong>${escapeAttr(titleText)}</strong>` : `<span style="color:var(--muted);font-size:0.78rem">Apenas imagem</span>`}</td>
+                    <td><img class="thumb-mini" src="${escapeAttr(b.image)}" alt=""></td>
+                    <td>${tagText ? `<span class="badge-pill">${escapeHtml(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
+                    <td>${titleText ? `<strong>${escapeHtml(titleText)}</strong>` : `<span style="color:var(--muted);font-size:0.78rem">Apenas imagem</span>`}</td>
                     <td><span class="badge-pill">${durVal}s</span></td>
                     <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${destHtml}</td>
                     <td>${getValidityBadgeHtml(b, nowMs)}</td>
                     <td style="white-space:nowrap">
                       <div style="display:flex;gap:6px;flex-wrap:nowrap">
-                        <button class="btn-secondary" onclick="toggleItemHidden('banners','${b.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                        <button class="btn-secondary" onclick="toggleItemHidden('banners','${escapeAttr(b.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                         <button class="btn-secondary" onclick='openCollectionModal("banners", ${escapeAttr(JSON.stringify(b))})'>Editar</button>
-                        <button class="btn-danger" onclick="deleteDoc('banners','${b.id}')">Excluir</button>
+                        <button class="btn-danger" onclick="deleteDoc('banners','${escapeAttr(b.id)}')">Excluir</button>
                       </div>
                     </td>
                   </tr>
@@ -1299,14 +1308,14 @@ function renderActiveTab() {
               return `
                 <tr>
                   <td>${p.order || 1}</td>
-                  <td><img class="thumb-mini" src="${p.image}" alt=""></td>
-                  <td><strong>${p.title}</strong></td>
-                  <td>${p.link}</td>
+                  <td><img class="thumb-mini" src="${escapeAttr(p.image)}" alt=""></td>
+                  <td><strong>${escapeHtml(p.title)}</strong></td>
+                  <td>${escapeHtml(p.link)}</td>
                   <td>${getValidityBadgeHtml(p, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('promos','${p.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('promos','${escapeAttr(p.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("promos", ${escapeAttr(JSON.stringify(p))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('promos','${p.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('promos','${escapeAttr(p.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1336,18 +1345,18 @@ function renderActiveTab() {
               const viewsCount = getNewsViewsCount(n);
               return `
                 <tr>
-                  <td><img class="thumb-mini" src="${n.image}" alt=""></td>
-                  <td><span class="badge-pill">${n.section || "ultimas"}</span></td>
-                  <td>${tags.map(t => `<span class="badge-pill" style="margin:2px">${t}</span>`).join("")}</td>
-                  <td><strong>${n.title}</strong></td>
+                  <td><img class="thumb-mini" src="${escapeAttr(n.image)}" alt=""></td>
+                  <td><span class="badge-pill">${escapeHtml(n.section || "ultimas")}</span></td>
+                  <td>${tags.map(t => `<span class="badge-pill" style="margin:2px">${escapeHtml(t)}</span>`).join("")}</td>
+                  <td><strong>${escapeHtml(n.title)}</strong></td>
                   <td><span class="badge-pill">${viewsCount}</span></td>
-                  <td>${n.author || "Redação Radar"}</td>
-                  <td>${fixedDate}</td>
+                  <td>${escapeHtml(n.author || "Redação Radar")}</td>
+                  <td>${escapeHtml(fixedDate)}</td>
                   <td>${getValidityBadgeHtml(n, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('news','${n.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('news','${escapeAttr(n.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("news", ${escapeAttr(JSON.stringify(n))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('news','${n.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('news','${escapeAttr(n.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1373,13 +1382,13 @@ function renderActiveTab() {
               return `
                 <tr>
                   <td>${a.order || 1}</td>
-                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${a.image}" alt=""></td>
-                  <td><strong>${a.name}</strong></td>
+                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${escapeAttr(a.image)}" alt=""></td>
+                  <td><strong>${escapeHtml(a.name)}</strong></td>
                   <td>${getValidityBadgeHtml(a, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('artists','${a.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('artists','${escapeAttr(a.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("artists", ${escapeAttr(JSON.stringify(a))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('artists','${a.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('artists','${escapeAttr(a.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1439,15 +1448,15 @@ function renderActiveTab() {
               return `
                 <tr>
                   <td><strong>#${t.position}</strong></td>
-                  <td><img class="thumb-mini" src="${t.image}" alt=""></td>
-                  <td><strong>${t.title}</strong></td>
-                  <td>${t.artist}</td>
+                  <td><img class="thumb-mini" src="${escapeAttr(t.image)}" alt=""></td>
+                  <td><strong>${escapeHtml(t.title)}</strong></td>
+                  <td>${escapeHtml(t.artist)}</td>
                   <td>${t.youtubeUrl ? `<a href="${escapeAttr(t.youtubeUrl)}" target="_blank" rel="noopener" class="badge-pill">YouTube</a>` : `<span style="color:var(--muted);font-size:0.76rem">Sem link</span>`}</td>
                   <td>${getValidityBadgeHtml(t, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('topHits','${t.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('topHits','${escapeAttr(t.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("topHits", ${escapeAttr(JSON.stringify(t))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('topHits','${t.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('topHits','${escapeAttr(t.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1472,15 +1481,15 @@ function renderActiveTab() {
               const isHidden = Boolean(s.hidden === true || s.visible === false);
               return `
                 <tr>
-                  <td><strong>${s.startTime} - ${s.endTime}</strong></td>
-                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${s.hostImage}" alt=""></td>
-                  <td><strong>${s.title}</strong></td>
-                  <td>${s.host}</td>
+                  <td><strong>${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}</strong></td>
+                  <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${escapeAttr(s.hostImage)}" alt=""></td>
+                  <td><strong>${escapeHtml(s.title)}</strong></td>
+                  <td>${escapeHtml(s.host)}</td>
                   <td>${getValidityBadgeHtml(s, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('schedule','${s.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('schedule','${escapeAttr(s.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("schedule", ${escapeAttr(JSON.stringify(s))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('schedule','${s.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('schedule','${escapeAttr(s.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1506,13 +1515,13 @@ function renderActiveTab() {
               return `
                 <tr>
                   <td>${f.order || 1}</td>
-                  <td><img class="thumb-mini" src="${f.image}" alt=""></td>
-                  <td>${f.caption}</td>
+                  <td><img class="thumb-mini" src="${escapeAttr(f.image)}" alt=""></td>
+                  <td>${escapeHtml(f.caption)}</td>
                   <td>${getValidityBadgeHtml(f, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button class="btn-secondary" onclick="toggleItemHidden('feed','${f.id}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
+                    <button class="btn-secondary" onclick="toggleItemHidden('feed','${escapeAttr(f.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("feed", ${escapeAttr(JSON.stringify(f))})'>Editar</button>
-                    <button class="btn-danger" onclick="deleteDoc('feed','${f.id}')">Excluir</button>
+                    <button class="btn-danger" onclick="deleteDoc('feed','${escapeAttr(f.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
@@ -1539,10 +1548,10 @@ function renderActiveTab() {
           <tbody>
             ${adminState.listeners.map(l => `
               <tr>
-                <td><strong>${l.email}</strong></td>
-                <td>${l.phone}</td>
-                <td>${new Date(l.createdAt || Date.now()).toLocaleString("pt-BR")}</td>
-                <td><button class="btn-danger" onclick="deleteDoc('listeners','${l.id}')">Remover</button></td>
+                <td><strong>${escapeHtml(l.email)}</strong></td>
+                <td>${escapeHtml(l.phone)}</td>
+                <td>${escapeHtml(new Date(l.createdAt || Date.now()).toLocaleString("pt-BR"))}</td>
+                <td><button class="btn-danger" onclick="deleteDoc('listeners','${escapeAttr(l.id)}')">Remover</button></td>
               </tr>
             `).join("")}
           </tbody>
@@ -1578,7 +1587,7 @@ function renderActiveTab() {
             <div class="field-group"><label>Endereço Linha 1</label><input class="field-input" id="s_addr1" value="${escapeAttr(s.addressLine1)}"></div>
             <div class="field-group"><label>Endereço Linha 2</label><input class="field-input" id="s_addr2" value="${escapeAttr(s.addressLine2)}"></div>
           </div>
-          <div class="field-group"><label>Texto Institucional (A Radar)</label><textarea class="field-input" id="s_about" rows="4">${s.aboutText || ""}</textarea></div>
+          <div class="field-group"><label>Texto Institucional (A Radar)</label><textarea class="field-input" id="s_about" rows="4">${escapeHtml(s.aboutText || "")}</textarea></div>
           <div class="form-grid-2">
             <div class="field-group"><label>Título Seção Cadastro</label><input class="field-input" id="s_mtitle" value="${escapeAttr(s.promoClubTitle)}"></div>
             <div class="field-group"><label>Subtítulo Seção Cadastro</label><input class="field-input" id="s_msub" value="${escapeAttr(s.promoClubSubtitle)}"></div>
@@ -1686,7 +1695,10 @@ document.addEventListener("DOMContentLoaded", () => {
   if (imagePicker) {
     imagePicker.addEventListener("change", async e => {
       const file = e.target.files[0];
-      if (!file || !adminState.uploadTargetInputId) return;
+      const targetInputId = adminState.uploadTargetInputId;
+      if (!file || !targetInputId) return;
+
+      adminState.isUploadingImage = true;
       notify("Enviando imagem...");
       const formData = new FormData();
       formData.append("image", file);
@@ -1697,7 +1709,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json();
         if (data.success && data.data && data.data.url) {
-          const targetEl = document.getElementById(adminState.uploadTargetInputId);
+          const targetEl = document.getElementById(targetInputId);
           if (targetEl) {
             targetEl.value = data.data.url;
             targetEl.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1708,8 +1720,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } catch (err) {
         notify("Erro de conexão ao enviar imagem.");
+      } finally {
+        adminState.isUploadingImage = false;
+        adminState.uploadTargetInputId = null;
+        e.target.value = "";
       }
-      e.target.value = "";
     });
   }
 
