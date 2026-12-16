@@ -3,8 +3,36 @@ const db = firebase.firestore();
 
 let presenceTimerId = null;
 
+const WEEKDAYS_META = [
+  { key: "seg", label: "Seg" },
+  { key: "ter", label: "Ter" },
+  { key: "qua", label: "Qua" },
+  { key: "qui", label: "Qui" },
+  { key: "sex", label: "Sex" },
+  { key: "sab", label: "Sáb" },
+  { key: "dom", label: "Dom" }
+];
+
+const TAB_COLLECTIONS_MAP = {
+  overview: ["news", "track_votes", "site_visits_daily", "site_presence"],
+  votes: ["track_votes"],
+  banners: ["banners"],
+  promos: ["promos"],
+  news: ["news", "news_tags"],
+  artists: ["artists"],
+  launch: ["launch"],
+  topHits: ["topHits"],
+  schedule: ["schedule"],
+  feed: ["feed"],
+  listeners: ["listeners"],
+  settings: []
+};
+
+const activeUnsubs = new Map();
+
 const adminState = {
   tab: "overview",
+  tabFilter: "all",
   settings: { ...RADAR_CONFIG.defaultSettings },
   banners: [],
   promos: [],
@@ -35,6 +63,18 @@ function escapeAttr(val) {
 
 function escapeHtml(val) {
   return escapeAttr(val);
+}
+
+function isValidYoutubeUrl(rawUrl) {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return false;
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+    return host === "youtube.com" || host === "m.youtube.com" || host === "youtu.be";
+  } catch (_) {
+    return false;
+  }
 }
 
 function getNewsViewsCount(article) {
@@ -118,9 +158,25 @@ function parseDatetimeLocalToMs(localStr) {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
+function getItemLifecycleStatus(item, nowMs = Date.now()) {
+  if (!item) return "active";
+  if (item.hidden === true || item.visible === false || item.active === false) {
+    return "hidden";
+  }
+  const startLocal = toDatetimeLocalValue(item.startsAt || item.startAt);
+  const endLocal = toDatetimeLocalValue(item.expiresAt || item.validUntil || item.endAt);
+  const startMs = startLocal ? parseDatetimeLocalToMs(startLocal) : null;
+  const endMs = endLocal ? parseDatetimeLocalToMs(endLocal) : null;
+
+  if (startMs && nowMs < startMs) return "scheduled";
+  if (endMs && nowMs > endMs) return "expired";
+  return "active";
+}
+
 function getValidityBadgeHtml(item, nowMs = Date.now()) {
   if (!item) return "";
-  if (item.hidden === true || item.visible === false || item.active === false) {
+  const status = getItemLifecycleStatus(item, nowMs);
+  if (status === "hidden") {
     return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Oculto</span>`;
   }
   const startLocal = toDatetimeLocalValue(item.startsAt || item.startAt);
@@ -128,16 +184,92 @@ function getValidityBadgeHtml(item, nowMs = Date.now()) {
   const startMs = startLocal ? parseDatetimeLocalToMs(startLocal) : null;
   const endMs = endLocal ? parseDatetimeLocalToMs(endLocal) : null;
 
-  if (startMs && nowMs < startMs) {
+  if (status === "scheduled" && startMs) {
     return `<span class="badge-pill" style="background:#fef3c7;color:#92400e">Agendado (${escapeHtml(formatDateTimeBr(startMs))})</span>`;
   }
-  if (endMs && nowMs > endMs) {
+  if (status === "expired" && endMs) {
     return `<span class="badge-pill" style="background:#fee2e2;color:#991b1b">Expirado (${escapeHtml(formatDateTimeBr(endMs))})</span>`;
   }
   if (endMs) {
     return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Até ${escapeHtml(formatDateTimeBr(endMs))}</span>`;
   }
   return `<span class="badge-pill" style="background:#dcfce7;color:#166534">Ativo</span>`;
+}
+
+function applyLifecycleFilter(list, nowMs = Date.now()) {
+  const filter = adminState.tabFilter || "all";
+  if (filter === "all") return list;
+  return list.filter(item => {
+    const st = getItemLifecycleStatus(item, nowMs);
+    if (filter === "inactive") return st === "hidden" || st === "expired";
+    return st === filter;
+  });
+}
+
+function renderLifecycleToolbarHtml(col, list, nowMs = Date.now()) {
+  let activeCount = 0;
+  let scheduledCount = 0;
+  let inactiveCount = 0;
+  let expiredVisibleCount = 0;
+
+  list.forEach(item => {
+    const st = getItemLifecycleStatus(item, nowMs);
+    if (st === "active") activeCount += 1;
+    else if (st === "scheduled") scheduledCount += 1;
+    else {
+      inactiveCount += 1;
+      if (st === "expired") expiredVisibleCount += 1;
+    }
+  });
+
+  const filter = adminState.tabFilter || "all";
+  const btnStyle = key =>
+    filter === key
+      ? "padding:5px 10px;font-size:0.76rem;background:var(--primary,#0524a2);color:#fff;border-color:var(--primary,#0524a2)"
+      : "padding:5px 10px;font-size:0.76rem";
+
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn-secondary" style="${btnStyle("all")}" onclick="setTabFilter('all')">Todos (${list.length})</button>
+        <button type="button" class="btn-secondary" style="${btnStyle("active")}" onclick="setTabFilter('active')">Ativos (${activeCount})</button>
+        <button type="button" class="btn-secondary" style="${btnStyle("scheduled")}" onclick="setTabFilter('scheduled')">Agendados (${scheduledCount})</button>
+        <button type="button" class="btn-secondary" style="${btnStyle("inactive")}" onclick="setTabFilter('inactive')">Ocultos / Expirados (${inactiveCount})</button>
+      </div>
+      ${expiredVisibleCount > 0 ? `
+        <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:0.76rem;border-color:#fca5a5;color:#991b1b" onclick="hideExpiredItems('${escapeAttr(col)}')">
+          Ocultar Expirados (${expiredVisibleCount})
+        </button>
+      ` : ""}
+    </div>
+  `;
+}
+
+function setTabFilter(filterKey) {
+  adminState.tabFilter = filterKey || "all";
+  renderActiveTab();
+}
+
+async function hideExpiredItems(col) {
+  const list = Array.isArray(adminState[col]) ? adminState[col] : [];
+  const nowMs = Date.now();
+  const expiredTargets = list.filter(item => getItemLifecycleStatus(item, nowMs) === "expired");
+  if (!expiredTargets.length) {
+    notify("Nenhum item expirado para ocultar.");
+    return;
+  }
+  try {
+    const batch = db.batch();
+    expiredTargets.forEach(item => {
+      if (item.id) {
+        batch.update(db.collection(col).doc(item.id), { hidden: true });
+      }
+    });
+    await batch.commit();
+    notify(`${expiredTargets.length} item(ns) expirado(s) ocultado(s).`);
+  } catch (err) {
+    notify("Erro ao ocultar itens expirados.");
+  }
 }
 
 async function toggleItemHidden(col, id, currentHidden) {
@@ -150,6 +282,37 @@ async function toggleItemHidden(col, id, currentHidden) {
   }
 }
 
+async function toggleScheduleFeatured(id, currentFeatured) {
+  try {
+    const nextFeatured = !Boolean(currentFeatured);
+    if (nextFeatured) {
+      const batch = db.batch();
+      adminState.schedule.forEach(s => {
+        if (s.id && s.id !== id && s.featured) {
+          batch.update(db.collection("schedule").doc(s.id), { featured: false });
+        }
+      });
+      batch.update(db.collection("schedule").doc(id), { featured: true });
+      await batch.commit();
+      notify("Programa destacado no topo da grade.");
+    } else {
+      await db.collection("schedule").doc(id).update({ featured: false });
+      notify("Destaque do programa removido.");
+    }
+  } catch (err) {
+    notify("Erro ao atualizar destaque do programa.");
+  }
+}
+
+function formatWeekdaysLabel(days) {
+  if (!Array.isArray(days) || !days.length || days.length === 7) return "Todos os dias";
+  const weekdaysOnly = ["seg", "ter", "qua", "qui", "sex"];
+  if (days.length === 5 && weekdaysOnly.every(d => days.includes(d))) return "Seg a Sex";
+  const weekendOnly = ["sab", "dom"];
+  if (days.length === 2 && weekendOnly.every(d => days.includes(d))) return "Sáb e Dom";
+  return WEEKDAYS_META.filter(w => days.includes(w.key)).map(w => w.label).join(", ");
+}
+
 function getSortedBanners() {
   return adminState.banners
     .slice()
@@ -158,13 +321,15 @@ function getSortedBanners() {
 
 async function persistBannerOrder(orderedBanners) {
   try {
+    const batch = db.batch();
     for (let i = 0; i < orderedBanners.length; i++) {
       const b = orderedBanners[i];
       if (!b || !b.id) continue;
       const nextOrder = i + 1;
       b.order = nextOrder;
-      await db.collection("banners").doc(b.id).update({ order: nextOrder });
+      batch.update(db.collection("banners").doc(b.id), { order: nextOrder });
     }
+    await batch.commit();
     notify("Ordem dos banners atualizada.");
   } catch (err) {
     notify("Erro ao salvar ordem dos banners.");
@@ -286,13 +451,33 @@ function triggerImageUpload(targetInputId) {
   if (picker) picker.click();
 }
 
+function updateImagePreview(inputId, urlVal) {
+  const previewWrap = document.getElementById(`${inputId}_preview`);
+  if (!previewWrap) return;
+  const cleanUrl = String(urlVal || "").trim();
+  if (!cleanUrl) {
+    previewWrap.style.display = "none";
+    previewWrap.innerHTML = "";
+    return;
+  }
+  previewWrap.style.display = "flex";
+  previewWrap.innerHTML = `
+    <img src="${escapeAttr(cleanUrl)}" alt="Pré-visualização" style="max-height:92px;max-width:180px;border-radius:8px;border:1px solid var(--border);object-fit:cover" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'">
+    <span style="display:none;font-size:0.76rem;color:#991b1b">Não foi possível carregar a prévia desta URL.</span>
+  `;
+}
+
 function imageInputBlock(id, label, value = "") {
+  const safeVal = String(value || "").trim();
   return `
     <div class="field-group">
       <label>${escapeHtml(label)}</label>
       <div class="upload-row">
-        <input type="text" class="field-input" id="${escapeAttr(id)}" value="${escapeAttr(value)}" placeholder="https://..." required>
+        <input type="text" class="field-input" id="${escapeAttr(id)}" value="${escapeAttr(safeVal)}" placeholder="https://..." oninput="updateImagePreview('${escapeAttr(id)}', this.value)" required>
         <button type="button" class="btn-secondary" onclick="triggerImageUpload('${escapeAttr(id)}')">Enviar Foto</button>
+      </div>
+      <div id="${escapeAttr(id)}_preview" style="display:${safeVal ? "flex" : "none"};align-items:center;gap:8px;margin-top:8px">
+        ${safeVal ? `<img src="${escapeAttr(safeVal)}" alt="Pré-visualização" style="max-height:92px;max-width:180px;border-radius:8px;border:1px solid var(--border);object-fit:cover" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span style="display:none;font-size:0.76rem;color:#991b1b">Não foi possível carregar a prévia desta URL.</span>` : ""}
       </div>
     </div>
   `;
@@ -337,6 +522,7 @@ function buildArticlePhotoRowsHtml(photos = []) {
     const inputId = `f_mid_img_${idx}`;
     const capId = `f_mid_cap_${idx}`;
     const posId = `f_mid_pos_${idx}`;
+    const safeUrl = String(p.url || "").trim();
     return `
       <div class="mid-photo-card" draggable="true" data-photo-idx="${idx}" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;cursor:grab">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
@@ -348,8 +534,11 @@ function buildArticlePhotoRowsHtml(photos = []) {
           </div>
         </div>
         <div class="upload-row" style="margin-bottom:8px">
-          <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${escapeAttr(p.url || "")}" placeholder="URL da foto no meio da matéria (https://...)">
+          <input type="text" class="field-input mid-photo-url" id="${inputId}" data-idx="${idx}" value="${escapeAttr(safeUrl)}" oninput="updateImagePreview('${inputId}', this.value)" placeholder="URL da foto no meio da matéria (https://...)">
           <button type="button" class="btn-secondary" onclick="triggerImageUpload('${inputId}')">Enviar Foto</button>
+        </div>
+        <div id="${inputId}_preview" style="display:${safeUrl ? "flex" : "none"};align-items:center;gap:8px;margin-bottom:8px">
+          ${safeUrl ? `<img src="${escapeAttr(safeUrl)}" alt="Prévia" style="max-height:76px;max-width:150px;border-radius:6px;border:1px solid var(--border);object-fit:cover" onerror="this.style.display='none'">` : ""}
         </div>
         <div class="form-grid-2">
           <div class="field-group" style="margin-bottom:0">
@@ -491,9 +680,11 @@ async function deleteAggregatedTrackVote(docIdsCsv) {
   if (!confirm("Deseja zerar/remover o registro de votos desta música?")) return;
   try {
     const ids = (docIdsCsv || "").split(",").filter(Boolean);
-    for (const id of ids) {
-      await db.collection("track_votes").doc(id).delete();
-    }
+    const batch = db.batch();
+    ids.forEach(id => {
+      batch.delete(db.collection("track_votes").doc(id));
+    });
+    await batch.commit();
     notify("Votos da música removidos.");
   } catch (err) {
     notify("Erro ao remover votos.");
@@ -1014,13 +1205,18 @@ function openCollectionModal(col, item = null) {
     `;
     form.onsubmit = async e => {
       e.preventDefault();
+      const ytUrl = document.getElementById("f_yt").value.trim();
+      if (ytUrl && !isValidYoutubeUrl(ytUrl)) {
+        notify("Informe um link válido do YouTube (youtube.com ou youtu.be).");
+        return;
+      }
       try {
         const payload = {
           position: Number(document.getElementById("f_pos").value),
           title: document.getElementById("f_title").value,
           artist: document.getElementById("f_art").value,
           image: document.getElementById("f_img").value,
-          youtubeUrl: document.getElementById("f_yt").value.trim(),
+          youtubeUrl: ytUrl,
           ...readValidityPayload()
         };
         isEdit ? await db.collection("topHits").doc(item.id).update(payload) : await db.collection("topHits").add(payload);
@@ -1034,30 +1230,56 @@ function openCollectionModal(col, item = null) {
 
   if (col === "schedule") {
     titleEl.textContent = isEdit ? "Editar Programa" : "Novo Programa na Grade";
+    const activeDays = Array.isArray(item?.daysOfWeek) && item.daysOfWeek.length
+      ? item.daysOfWeek
+      : WEEKDAYS_META.map(w => w.key);
+
     form.innerHTML = `
       <div class="form-grid-2">
         <div class="field-group"><label>Horário Início (HH:MM)</label><input class="field-input" id="f_start" value="${escapeAttr(item?.startTime || "09:00")}" required></div>
         <div class="field-group"><label>Horário Término (HH:MM)</label><input class="field-input" id="f_end" value="${escapeAttr(item?.endTime || "12:00")}" required></div>
+      </div>
+      <div class="field-group">
+        <label>Dias de Exibição</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#f8fafc">
+          ${WEEKDAYS_META.map(w => `
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;font-size:0.82rem;cursor:pointer">
+              <input type="checkbox" class="f-sched-day" value="${w.key}" ${activeDays.includes(w.key) ? "checked" : ""}>
+              <span>${w.label}</span>
+            </label>
+          `).join("")}
+        </div>
       </div>
       <div class="field-group"><label>Nome do Programa</label><input class="field-input" id="f_title" value="${escapeAttr(item?.title || "")}" required></div>
       <div class="field-group"><label>Descrição</label><textarea class="field-input" id="f_desc" rows="3" required>${escapeHtml(item?.description || "")}</textarea></div>
       <div class="field-group"><label>Nome do Locutor</label><input class="field-input" id="f_host" value="${escapeAttr(item?.host || "Althieres Dias")}" required></div>
       ${imageInputBlock("f_img", "Foto do Locutor", item?.hostImage || "")}
       <div class="field-group"><label>Ordem</label><input type="number" class="field-input" id="f_order" value="${escapeAttr(item?.order || 1)}"></div>
+      <div class="field-group" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="f_schedFeatured" ${item?.featured ? "checked" : ""}>
+        <label for="f_schedFeatured" style="margin:0">Destacar programa na grade</label>
+      </div>
       ${validityFieldsHtml(item)}
       <button type="submit" class="btn-primary">Salvar Programa</button>
     `;
     form.onsubmit = async e => {
       e.preventDefault();
+      const selectedDays = Array.from(form.querySelectorAll(".f-sched-day:checked")).map(cb => cb.value);
+      if (!selectedDays.length) {
+        notify("Selecione pelo menos um dia da semana.");
+        return;
+      }
       try {
         const payload = {
           startTime: document.getElementById("f_start").value,
           endTime: document.getElementById("f_end").value,
+          daysOfWeek: selectedDays,
           title: document.getElementById("f_title").value,
           description: document.getElementById("f_desc").value,
           host: document.getElementById("f_host").value,
           hostImage: document.getElementById("f_img").value,
           order: Number(document.getElementById("f_order").value),
+          featured: Boolean(document.getElementById("f_schedFeatured").checked),
           ...readValidityPayload()
         };
         isEdit ? await db.collection("schedule").doc(item.id).update(payload) : await db.collection("schedule").add(payload);
@@ -1240,19 +1462,22 @@ function renderActiveTab() {
   }
 
   if (tab === "banners") {
-    const sortedBanners = getSortedBanners();
+    const allSorted = getSortedBanners();
+    const visibleBanners = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Banners Principais do Topo (Hero)</h2>
           <button class="btn-primary" onclick="openCollectionModal('banners')">Novo Banner</button>
         </div>
+        ${renderLifecycleToolbarHtml("banners", allSorted, nowMs)}
         <p style="font-size:0.8rem;color:var(--muted);margin-bottom:12px">Arraste uma linha para reordenar os slides ou use as setas. Título, etiqueta e botão são opcionais.</p>
         <div style="overflow-x:auto">
           <table class="data-table">
             <thead><tr><th>Ordem</th><th>Imagem</th><th>Etiqueta</th><th>Título</th><th>Tempo</th><th>Destino</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
             <tbody id="bannersSortableTbody">
-              ${sortedBanners.map((b, idx) => {
+              ${visibleBanners.length ? visibleBanners.map(b => {
+                const realIdx = allSorted.findIndex(item => item.id === b.id);
                 const isHidden = Boolean(b.hidden === true || b.visible === false);
                 const tagText = String(b.tag || "").trim();
                 const titleText = String(b.title || "").trim();
@@ -1263,11 +1488,11 @@ function renderActiveTab() {
                   ? `<span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${formatBannerDestinationLabel(linkText)}${newTab ? `<span class="badge-pill">Nova aba</span>` : ""}</span>`
                   : `<span style="color:var(--muted)">—</span>`;
                 return `
-                  <tr data-banner-idx="${idx}">
+                  <tr data-banner-idx="${realIdx}">
                     <td style="white-space:nowrap">
-                      <span style="margin-right:6px;color:var(--muted);font-weight:700">☰ ${idx + 1}</span>
-                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === 0 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx - 1})">↑</button>
-                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${idx === sortedBanners.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${idx},${idx + 1})">↓</button>
+                      <span style="margin-right:6px;color:var(--muted);font-weight:700">☰ ${realIdx + 1}</span>
+                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${realIdx === 0 ? "disabled" : ""} onclick="moveBannerInList(${realIdx},${realIdx - 1})">↑</button>
+                      <button type="button" class="btn-secondary" style="padding:3px 7px;font-size:0.72rem" ${realIdx === allSorted.length - 1 ? "disabled" : ""} onclick="moveBannerInList(${realIdx},${realIdx + 1})">↓</button>
                     </td>
                     <td><img class="thumb-mini" src="${escapeAttr(b.image)}" alt=""></td>
                     <td>${tagText ? `<span class="badge-pill">${escapeHtml(tagText)}</span>` : `<span style="color:var(--muted);font-size:0.76rem">Sem etiqueta</span>`}</td>
@@ -1284,7 +1509,7 @@ function renderActiveTab() {
                     </td>
                   </tr>
                 `;
-              }).join("")}
+              }).join("") : `<tr><td colspan="8" style="color:var(--muted)">Nenhum banner encontrado neste filtro.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1294,16 +1519,19 @@ function renderActiveTab() {
   }
 
   if (tab === "promos") {
+    const allSorted = adminState.promos.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Cards de Promoções e Parceiros</h2>
           <button class="btn-primary" onclick="openCollectionModal('promos')">Nova Promoção</button>
         </div>
+        ${renderLifecycleToolbarHtml("promos", allSorted, nowMs)}
         <table class="data-table">
           <thead><tr><th>Ordem</th><th>Banner</th><th>Título</th><th>Link</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.promos.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(p => {
+            ${filteredList.length ? filteredList.map(p => {
               const isHidden = Boolean(p.hidden === true || p.visible === false);
               return `
                 <tr>
@@ -1319,7 +1547,7 @@ function renderActiveTab() {
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="6" style="color:var(--muted)">Nenhuma promoção encontrada neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1327,16 +1555,19 @@ function renderActiveTab() {
   }
 
   if (tab === "news") {
+    const allSorted = adminState.news.slice().sort((a, b) => (b.publishedAt || b.createdAt || 0) - (a.publishedAt || a.createdAt || 0));
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Matérias e Editorias do Site</h2>
           <button class="btn-primary" onclick="openCollectionModal('news')">Publicar Matéria</button>
         </div>
+        ${renderLifecycleToolbarHtml("news", allSorted, nowMs)}
         <table class="data-table">
           <thead><tr><th>Capa</th><th>Editoria</th><th>Selos</th><th>Manchete</th><th>Visualizações</th><th>Autor</th><th>Data</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.news.slice().sort((a, b) => (b.publishedAt || b.createdAt || 0) - (a.publishedAt || a.createdAt || 0)).map(n => {
+            ${filteredList.length ? filteredList.map(n => {
               const tags = Array.isArray(n.tags) && n.tags.length ? n.tags : [n.badge || "NOTÍCIAS"];
               const fixedDate = (n.dateLabel && n.dateLabel.trim().toLowerCase() !== "hoje")
                 ? n.dateLabel
@@ -1360,7 +1591,7 @@ function renderActiveTab() {
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="9" style="color:var(--muted)">Nenhuma matéria encontrada neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1368,16 +1599,19 @@ function renderActiveTab() {
   }
 
   if (tab === "artists") {
+    const allSorted = adminState.artists.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Artistas em Alta</h2>
           <button class="btn-primary" onclick="openCollectionModal('artists')">Adicionar Artista</button>
         </div>
+        ${renderLifecycleToolbarHtml("artists", allSorted, nowMs)}
         <table class="data-table">
           <thead><tr><th>Ordem</th><th>Foto</th><th>Nome</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.artists.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(a => {
+            ${filteredList.length ? filteredList.map(a => {
               const isHidden = Boolean(a.hidden === true || a.visible === false);
               return `
                 <tr>
@@ -1392,7 +1626,7 @@ function renderActiveTab() {
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum artista encontrado neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1418,12 +1652,17 @@ function renderActiveTab() {
     `;
     document.getElementById("launchForm").onsubmit = async e => {
       e.preventDefault();
+      const ytUrl = document.getElementById("l_yt").value.trim();
+      if (!isValidYoutubeUrl(ytUrl)) {
+        notify("Informe um link válido do YouTube (youtube.com ou youtu.be).");
+        return;
+      }
       try {
         await db.collection("site_data").doc("launch").set({
           kicker: document.getElementById("l_kicker").value,
           title: document.getElementById("l_title").value,
           image: document.getElementById("l_img").value,
-          youtubeUrl: document.getElementById("l_yt").value,
+          youtubeUrl: ytUrl,
           channelUrl: document.getElementById("l_ch").value
         });
         notify("Seção Lançamento atualizada.");
@@ -1434,16 +1673,19 @@ function renderActiveTab() {
   }
 
   if (tab === "topHits") {
+    const allSorted = adminState.topHits.slice().sort((a, b) => a.position - b.position);
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>As Mais Tocadas da Semana</h2>
           <button class="btn-primary" onclick="openCollectionModal('topHits')">Adicionar Música</button>
         </div>
+        ${renderLifecycleToolbarHtml("topHits", allSorted, nowMs)}
         <table class="data-table">
           <thead><tr><th>Posição</th><th>Capa</th><th>Música</th><th>Artista</th><th>Clipe (YouTube)</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.topHits.slice().sort((a, b) => a.position - b.position).map(t => {
+            ${filteredList.length ? filteredList.map(t => {
               const isHidden = Boolean(t.hidden === true || t.visible === false);
               return `
                 <tr>
@@ -1460,7 +1702,7 @@ function renderActiveTab() {
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="7" style="color:var(--muted)">Nenhuma música encontrada neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1468,32 +1710,44 @@ function renderActiveTab() {
   }
 
   if (tab === "schedule") {
+    const allSorted = adminState.schedule.slice().sort((a, b) => {
+      if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+      return (a.order || 0) - (b.order || 0);
+    });
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Grade de Programação Diária</h2>
           <button class="btn-primary" onclick="openCollectionModal('schedule')">Novo Programa</button>
         </div>
+        ${renderLifecycleToolbarHtml("schedule", allSorted, nowMs)}
         <table class="data-table">
-          <thead><tr><th>Horário</th><th>Foto</th><th>Programa</th><th>Locutor</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Horário</th><th>Dias</th><th>Foto</th><th>Programa</th><th>Locutor</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.schedule.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(s => {
+            ${filteredList.length ? filteredList.map(s => {
               const isHidden = Boolean(s.hidden === true || s.visible === false);
+              const isFeatured = Boolean(s.featured);
               return `
                 <tr>
                   <td><strong>${escapeHtml(s.startTime)} - ${escapeHtml(s.endTime)}</strong></td>
+                  <td><span class="badge-pill">${escapeHtml(formatWeekdaysLabel(s.daysOfWeek))}</span></td>
                   <td><img class="thumb-mini" style="border-radius:50%;width:44px;height:44px" src="${escapeAttr(s.hostImage)}" alt=""></td>
-                  <td><strong>${escapeHtml(s.title)}</strong></td>
+                  <td>
+                    <strong>${escapeHtml(s.title)}</strong>
+                    ${isFeatured ? `<span class="badge-pill" style="margin-left:6px;background:#dbeafe;color:#1e40af">★ Destaque</span>` : ""}
+                  </td>
                   <td>${escapeHtml(s.host)}</td>
                   <td>${getValidityBadgeHtml(s, nowMs)}</td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button class="btn-secondary" style="${isFeatured ? "border-color:#2563eb;color:#1d4ed8;font-weight:700" : ""}" onclick="toggleScheduleFeatured('${escapeAttr(s.id)}',${isFeatured})">${isFeatured ? "★ Destacado" : "Destacar"}</button>
                     <button class="btn-secondary" onclick="toggleItemHidden('schedule','${escapeAttr(s.id)}',${isHidden})">${isHidden ? "Exibir" : "Ocultar"}</button>
                     <button class="btn-secondary" onclick='openCollectionModal("schedule", ${escapeAttr(JSON.stringify(s))})'>Editar</button>
                     <button class="btn-danger" onclick="deleteDoc('schedule','${escapeAttr(s.id)}')">Excluir</button>
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="7" style="color:var(--muted)">Nenhum programa encontrado neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1501,16 +1755,19 @@ function renderActiveTab() {
   }
 
   if (tab === "feed") {
+    const allSorted = adminState.feed.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    const filteredList = applyLifecycleFilter(allSorted, nowMs);
     container.innerHTML = `
       <div class="panel-card">
         <div class="panel-header">
           <h2>Tá no Feed! (@radartvmg)</h2>
           <button class="btn-primary" onclick="openCollectionModal('feed')">Novo Card</button>
         </div>
+        ${renderLifecycleToolbarHtml("feed", allSorted, nowMs)}
         <table class="data-table">
           <thead><tr><th>Ordem</th><th>Imagem</th><th>Legenda</th><th>Vigência / Status</th><th>Ações</th></tr></thead>
           <tbody>
-            ${adminState.feed.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(f => {
+            ${filteredList.length ? filteredList.map(f => {
               const isHidden = Boolean(f.hidden === true || f.visible === false);
               return `
                 <tr>
@@ -1525,7 +1782,7 @@ function renderActiveTab() {
                   </td>
                 </tr>
               `;
-            }).join("")}
+            }).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum card encontrado neste filtro.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -1628,53 +1885,86 @@ function renderActiveTab() {
   }
 }
 
+function attachCollectionListener(colKey) {
+  if (activeUnsubs.has(colKey)) return;
+
+  if (colKey === "launch") {
+    const unsub = db.collection("site_data").doc("launch").onSnapshot(d => {
+      if (d.exists) adminState.launch = { ...adminState.launch, ...d.data() };
+      if (adminState.tab === "launch") renderActiveTab();
+    });
+    activeUnsubs.set(colKey, unsub);
+    return;
+  }
+
+  if (colKey === "track_votes") {
+    const unsub = db.collection("track_votes").onSnapshot(snap => {
+      adminState.trackVotes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (adminState.tab === "votes" || adminState.tab === "overview") renderActiveTab();
+    });
+    activeUnsubs.set(colKey, unsub);
+    return;
+  }
+
+  if (colKey === "site_visits_daily") {
+    const unsub = db.collection("site_visits_daily").onSnapshot(snap => {
+      const map = {};
+      snap.docs.forEach(d => {
+        const data = d.data() || {};
+        map[data.date || d.id] = Number(data.count || 0);
+      });
+      adminState.dailyVisits = map;
+      if (adminState.tab === "overview") renderActiveTab();
+    });
+    activeUnsubs.set(colKey, unsub);
+    return;
+  }
+
+  if (colKey === "site_presence") {
+    const unsub = db.collection("site_presence").onSnapshot(snap => {
+      const cutoff = Date.now() - 75000;
+      let activeUsers = 0;
+      const rows = [];
+      snap.docs.forEach(d => {
+        const data = d.data() || {};
+        rows.push({ id: d.id, ...data });
+        const lastSeen = Number(data.lastSeen || 0);
+        if (lastSeen >= cutoff) activeUsers += 1;
+      });
+      adminState.presenceSessions = rows;
+      adminState.onlineCount = activeUsers;
+      if (adminState.tab === "overview") renderActiveTab();
+    });
+    activeUnsubs.set(colKey, unsub);
+    return;
+  }
+
+  const unsub = db.collection(colKey).onSnapshot(snap => {
+    const stateKey = colKey === "news_tags" ? "newsTags" : colKey;
+    adminState[stateKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderActiveTab();
+  });
+  activeUnsubs.set(colKey, unsub);
+}
+
+function syncListenersForTab(tabName) {
+  const needed = new Set(TAB_COLLECTIONS_MAP[tabName] || []);
+  for (const [colKey, unsub] of activeUnsubs.entries()) {
+    if (!needed.has(colKey)) {
+      if (typeof unsub === "function") unsub();
+      activeUnsubs.delete(colKey);
+    }
+  }
+  needed.forEach(colKey => attachCollectionListener(colKey));
+}
+
 function initAdminListeners() {
   db.collection("site_data").doc("settings").onSnapshot(d => {
     if (d.exists) adminState.settings = { ...adminState.settings, ...d.data() };
     renderActiveTab();
   });
-  db.collection("site_data").doc("launch").onSnapshot(d => {
-    if (d.exists) adminState.launch = { ...adminState.launch, ...d.data() };
-    if (adminState.tab === "launch") renderActiveTab();
-  });
 
-  ["banners", "promos", "news", "news_tags", "artists", "topHits", "schedule", "feed", "listeners"].forEach(col => {
-    db.collection(col).onSnapshot(snap => {
-      const stateKey = col === "news_tags" ? "newsTags" : col;
-      adminState[stateKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      renderActiveTab();
-    });
-  });
-
-  db.collection("track_votes").onSnapshot(snap => {
-    adminState.trackVotes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    if (adminState.tab === "votes" || adminState.tab === "overview") renderActiveTab();
-  });
-
-  db.collection("site_visits_daily").onSnapshot(snap => {
-    const map = {};
-    snap.docs.forEach(d => {
-      const data = d.data() || {};
-      map[data.date || d.id] = Number(data.count || 0);
-    });
-    adminState.dailyVisits = map;
-    if (adminState.tab === "overview") renderActiveTab();
-  });
-
-  db.collection("site_presence").onSnapshot(snap => {
-    const cutoff = Date.now() - 75000;
-    let activeUsers = 0;
-    const rows = [];
-    snap.docs.forEach(d => {
-      const data = d.data() || {};
-      rows.push({ id: d.id, ...data });
-      const lastSeen = Number(data.lastSeen || 0);
-      if (lastSeen >= cutoff) activeUsers += 1;
-    });
-    adminState.presenceSessions = rows;
-    adminState.onlineCount = activeUsers;
-    if (adminState.tab === "overview") renderActiveTab();
-  });
+  syncListenersForTab(adminState.tab);
 
   if (presenceTimerId) clearInterval(presenceTimerId);
   presenceTimerId = setInterval(() => {
@@ -1770,8 +2060,10 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       adminState.tab = btn.dataset.tab;
+      adminState.tabFilter = "all";
       const heading = document.getElementById("pageHeading");
       if (heading) heading.textContent = btn.textContent;
+      syncListenersForTab(adminState.tab);
       renderActiveTab();
     });
   });
