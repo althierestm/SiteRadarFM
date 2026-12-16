@@ -8,6 +8,7 @@
   --gradient-footer: linear-gradient(180deg, #0524a2 0%, #031358 100%);
   --live-red: #ef3b3b;
   --live-red-hover: #d92b2b;
+  --accent-gold: #facc15;
   --text-main: #111827;
   --text-muted: #6b7280;
   --bg-page: #ffffff;
@@ -108,6 +109,11 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--royal-600);
+  outline-offset: 2px;
 }
 
 section[id],
@@ -412,7 +418,7 @@ html.high-contrast .site-header.solid .search-pill:hover {
   width: 0%;
   height: 100%;
   border-radius: 999px;
-  background: #facc15;
+  background: var(--accent-gold);
   transition: none;
 }
 
@@ -1884,13 +1890,27 @@ html.high-contrast .host-circle-wrap img {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   margin-bottom: 10px;
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.next-show-row:hover {
+  border-color: rgba(5, 36, 162, 0.28);
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+html.high-contrast .next-show-row:hover {
+  background: #141414;
+  border-color: #3b82f6;
 }
 
 .next-show-left {
   display: flex;
   align-items: center;
   gap: 24px;
+  min-width: 0;
 }
 
 .next-show-time {
@@ -1898,6 +1918,7 @@ html.high-contrast .host-circle-wrap img {
   font-weight: 800;
   font-size: 0.92rem;
   color: var(--royal-800);
+  white-space: nowrap;
 }
 
 .next-show-name {
@@ -1911,6 +1932,7 @@ html.high-contrast .host-circle-wrap img {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .schedule-modal-host {
@@ -2375,30 +2397,35 @@ html.high-contrast #searchInput {
   border-color: #2e2e2e;
 }
 
+/* =========================================================
+   GRADE COMPLETA — SCHEDULE MODAL REFINADO
+   ========================================================= */
 #scheduleModal .modal-box {
-  max-width: 820px;
+  max-width: 860px;
   padding: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(5, 36, 162, 0.14);
-  box-shadow: 0 28px 70px rgba(3, 19, 88, 0.35);
+  border: 1px solid rgba(5, 36, 162, 0.16);
+  box-shadow: 0 28px 70px rgba(3, 19, 88, 0.36);
 }
 
 #scheduleModal .modal-box > h2,
 #scheduleModal .modal-box > h3 {
-  padding: 24px 64px 20px 28px;
+  padding: 22px 66px 18px 26px;
   margin: 0;
   background: linear-gradient(135deg, #031358 0%, #0524a2 55%, #1e37d9 100%);
   color: #ffffff !important;
-  font-size: 1.35rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
   letter-spacing: -0.01em;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 #scheduleModal .modal-close {
-  top: 18px;
-  right: 20px;
+  top: 16px;
+  right: 18px;
   width: 36px;
   height: 36px;
   background: rgba(255, 255, 255, 0.16);
@@ -2415,39 +2442,42 @@ html.high-contrast #searchInput {
 #fullScheduleModalList {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 22px 26px 26px;
+  gap: 10px;
+  padding: 20px 24px 24px;
   margin: 0;
   overflow-y: auto;
-  max-height: calc(88vh - 82px);
-  background: #f8faff;
+  max-height: calc(88vh - 78px);
+  background: var(--bg-soft);
 }
 
 #fullScheduleModalList > div {
   position: relative;
   display: grid !important;
-  grid-template-columns: 124px minmax(0, 1fr) auto;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 20px;
-  padding: 18px 22px !important;
-  border-radius: 16px;
+  gap: 18px;
+  padding: 15px 20px !important;
+  border-radius: 14px;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--royal-700);
+  box-shadow: 0 3px 12px rgba(3, 19, 88, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 #fullScheduleModalList > div:hover {
   transform: translateY(-2px);
   border-color: #93c5fd;
-  box-shadow: 0 10px 24px rgba(5, 36, 162, 0.1);
+  border-left-color: var(--royal-600);
+  box-shadow: 0 10px 22px rgba(5, 36, 162, 0.1);
 }
 
 #fullScheduleModalList > div.is-live,
 #fullScheduleModalList > div.active,
 #fullScheduleModalList > div[data-live="true"] {
   background: linear-gradient(135deg, #fff5f5 0%, #ffffff 100%);
-  border: 1.5px solid #ef3b3b;
+  border-color: rgba(239, 59, 59, 0.45);
+  border-left: 4px solid var(--live-red);
   box-shadow: 0 10px 26px rgba(239, 59, 59, 0.14);
 }
 
@@ -2459,40 +2489,48 @@ html.high-contrast #searchInput {
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   letter-spacing: 0.02em;
-  color: #0524a2;
-  background: #eef2ff;
-  border: 1px solid rgba(5, 36, 162, 0.14);
-  padding: 8px 12px;
+  color: var(--royal-800);
+  background: var(--royal-50);
+  border: 1px solid rgba(5, 36, 162, 0.15);
+  padding: 7px 11px;
   border-radius: 10px;
   text-align: center;
+}
+
+#fullScheduleModalList > div.is-live > *:first-child,
+#fullScheduleModalList > div.active > *:first-child,
+#fullScheduleModalList > div[data-live="true"] > *:first-child {
+  color: #ffffff;
+  background: var(--live-red);
+  border-color: var(--live-red);
 }
 
 #fullScheduleModalList > div > *:nth-child(2) {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 0.86rem;
-  line-height: 1.48;
-  color: #475569;
+  gap: 3px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted);
 }
 
 #fullScheduleModalList > div > *:nth-child(2) strong,
 #fullScheduleModalList > div > *:nth-child(2) h4,
 #fullScheduleModalList > div > *:nth-child(2) > *:first-child {
   font-family: var(--font-display);
-  font-size: 1.02rem;
+  font-size: 1rem;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--text-main);
   line-height: 1.25;
 }
 
 #fullScheduleModalList > div > *:last-child {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   white-space: nowrap;
   font-family: var(--font-display);
   font-size: 0.76rem;
@@ -2500,10 +2538,18 @@ html.high-contrast #searchInput {
   color: #1e293b;
   background: #f1f5f9;
   border: 1px solid #e2e8f0;
-  padding: 7px 14px;
+  padding: 6px 13px;
   border-radius: 999px;
   text-align: right;
   justify-self: end;
+}
+
+#fullScheduleModalList > div > *:last-child img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(5, 36, 162, 0.2);
 }
 
 html.high-contrast #fullScheduleModalList {
@@ -2513,6 +2559,7 @@ html.high-contrast #fullScheduleModalList {
 html.high-contrast #fullScheduleModalList > div {
   background: #111827;
   border-color: #262626;
+  border-left-color: #60a5fa;
 }
 
 html.high-contrast #fullScheduleModalList > div:hover {
@@ -2520,10 +2567,26 @@ html.high-contrast #fullScheduleModalList > div:hover {
   border-color: #3b82f6;
 }
 
+html.high-contrast #fullScheduleModalList > div.is-live,
+html.high-contrast #fullScheduleModalList > div.active,
+html.high-contrast #fullScheduleModalList > div[data-live="true"] {
+  background: linear-gradient(135deg, #2a0c10 0%, #111827 100%);
+  border-color: rgba(239, 59, 59, 0.6);
+  border-left-color: var(--live-red);
+}
+
 html.high-contrast #fullScheduleModalList > div > *:first-child {
   color: #93c5fd;
   background: rgba(30, 55, 217, 0.25);
   border-color: rgba(147, 197, 253, 0.25);
+}
+
+html.high-contrast #fullScheduleModalList > div.is-live > *:first-child,
+html.high-contrast #fullScheduleModalList > div.active > *:first-child,
+html.high-contrast #fullScheduleModalList > div[data-live="true"] > *:first-child {
+  color: #ffffff;
+  background: var(--live-red);
+  border-color: var(--live-red);
 }
 
 html.high-contrast #fullScheduleModalList > div > *:nth-child(2) {
@@ -3158,6 +3221,10 @@ html.dark .radar-about-freq,
   .sticky-mini-player .mini-bar-collapse-btn {
     display: none;
   }
+
+  body.has-sticky-mini-player .toast-msg.show {
+    bottom: 78px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -3200,6 +3267,8 @@ html.dark .radar-about-freq,
   .hit-card { flex: 0 0 100%; }
   .feed-grid-6 { grid-template-columns: repeat(2, 1fr); }
   .on-air-card { flex-direction: column; text-align: center; }
+  .next-show-row { flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; }
+  .next-show-left { gap: 12px; flex-wrap: wrap; }
   .toast-msg {
     bottom: 24px;
   }
@@ -3213,19 +3282,19 @@ html.dark .radar-about-freq,
 @media (max-width: 640px) {
   #scheduleModal .modal-box > h2,
   #scheduleModal .modal-box > h3 {
-    padding: 20px 56px 16px 18px;
-    font-size: 1.15rem;
+    padding: 18px 56px 16px 18px;
+    font-size: 1.12rem;
   }
 
   #fullScheduleModalList {
-    padding: 16px;
+    padding: 14px;
     gap: 10px;
   }
 
   #fullScheduleModalList > div {
     grid-template-columns: 1fr !important;
     gap: 10px;
-    padding: 15px 16px !important;
+    padding: 14px 15px !important;
   }
 
   #fullScheduleModalList > div > *:first-child,
