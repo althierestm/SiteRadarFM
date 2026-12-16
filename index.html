@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Radar FM 87.9 — Ouça a Rádio ao Vivo | Muriaé - MG</title>
   <meta name="description" content="Portal oficial da Rádio Radar FM 87.9 de Muriaé - MG. Ouça ao vivo, participe das promoções, acompanhe a programação e as notícias da região.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -256,26 +256,20 @@
   </div>
 
   <style>
-    html,
-    body {
-      background-color: #0524a2;
-    }
-
     @media (max-width: 768px) {
       body {
-        padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-        background-color: #0524a2;
+        padding-bottom: 84px;
       }
 
       .sticky-mini-player,
       .sticky-mini-player.expanded,
       .sticky-mini-player.mobile-fixed-bar {
         position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 10px !important;
         transform: translateY(140%) !important;
-        width: 100% !important;
+        width: auto !important;
         max-width: none !important;
         z-index: 980 !important;
         display: flex !important;
@@ -300,11 +294,6 @@
       .sticky-mini-player .mini-bar-view {
         display: flex !important;
         width: 100% !important;
-        border-radius: 18px 18px 0 0 !important;
-        border-left: none !important;
-        border-right: none !important;
-        border-bottom: none !important;
-        padding-bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
       }
 
       .sticky-mini-player .mini-bar-collapse-btn {
@@ -804,43 +793,11 @@
       </div>
       <article class="article-reader-card">
         <h1 id="readerTitle" style="font-family:var(--font-display);font-size:clamp(1.5rem,3vw,2.2rem);font-weight:800;color:var(--royal-800);margin-bottom:8px"></h1>
-        <div id="readerMetaBar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px">
-          <span id="readerDate" style="display:inline-block;font-size:0.82rem;color:var(--text-muted)"></span>
-          <span id="readerViews" style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;color:var(--royal-800);background:var(--royal-50, #eef2ff);padding:4px 10px;border-radius:999px">
-            <i class="fa-regular fa-eye" aria-hidden="true"></i>
-            <span id="readerViewsCount">0</span> visualizações
-          </span>
-        </div>
+        <span id="readerDate" style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:18px"></span>
         <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:18px">
         <p id="readerSubtitle" style="font-size:1.05rem;font-weight:600;color:var(--text-muted);margin-bottom:16px"></p>
         <div id="readerBodyAnchor" aria-hidden="true"></div>
         <div id="readerBody" style="line-height:1.8;color:var(--text-main);font-size:1rem"></div>
-
-        <div id="articleShareBar" style="margin-top:26px;padding-top:18px;border-top:1px solid var(--border-light, #e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <span style="font-family:var(--font-display);font-size:0.85rem;font-weight:800;color:var(--royal-800);text-transform:uppercase;letter-spacing:0.04em">Compartilhar matéria</span>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn-outline-royal" id="shareWhatsappBtn" data-share-channel="whatsapp" aria-label="Compartilhar no WhatsApp" style="padding:8px 14px;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-              <span>WhatsApp</span>
-            </button>
-            <button type="button" class="btn-outline-royal" id="shareFacebookBtn" data-share-channel="facebook" aria-label="Compartilhar no Facebook" style="padding:8px 14px;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
-              <span>Facebook</span>
-            </button>
-            <button type="button" class="btn-outline-royal" id="shareXBtn" data-share-channel="x" aria-label="Compartilhar no X" style="padding:8px 14px;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-brands fa-x-twitter" aria-hidden="true"></i>
-              <span>X</span>
-            </button>
-            <button type="button" class="btn-outline-royal" id="shareNativeBtn" data-share-channel="native" aria-label="Outras redes sociais" style="padding:8px 14px;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
-              <span>Mais redes</span>
-            </button>
-            <button type="button" class="btn-royal-pill" id="copyArticleLinkBtn" data-copy-article-link="true" aria-label="Copiar link da matéria" style="padding:8px 16px;font-size:0.82rem;display:inline-flex;align-items:center;gap:6px">
-              <i class="fa-regular fa-copy" aria-hidden="true"></i>
-              <span id="copyArticleLinkLabel">Copiar link</span>
-            </button>
-          </div>
-        </div>
       </article>
     </div>
   </section>
@@ -1196,7 +1153,7 @@
 
           <div class="footer-cta-row">
             <a href="https://wa.me/5532985109726?text=Ol%C3%A1%2C%20gostaria%20de%20anunciar%20na%20Radar%20FM%2087.9" target="_blank" rel="noopener" class="btn-outline-white" style="padding:10px 22px">ANUNCIE</a>
-            <a href="https://www.radios.com.br/aovivo/radio-radar-fm/26640" target="_blank" rel="noopener" id="footerPlayLiveBtn" data-popup-url="https://www.radios.com.br/aovivo/radio-radar-fm/26640" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800);text-decoration:none;display:inline-flex;align-items:center;justify-content:center">OUÇA AO VIVO</a>
+            <button type="button" id="footerPlayLiveBtn" onclick="event.preventDefault(); event.stopPropagation(); if (typeof toggleRadioStream === 'function') toggleRadioStream();" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800)">OUÇA AO VIVO</button>
           </div>
 
           <div class="footer-address">
@@ -1225,34 +1182,6 @@
       </div>
     </div>
   </footer>
-
-  <script>
-    (function () {
-      const liveBtn = document.getElementById("footerPlayLiveBtn");
-      if (!liveBtn) return;
-
-      function openLivePopup(event) {
-        if (event) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-        const url = liveBtn.getAttribute("data-popup-url") || liveBtn.getAttribute("href") || "https://www.radios.com.br/aovivo/radio-radar-fm/26640";
-        const width = 460;
-        const height = 680;
-        const left = Math.max(0, Math.round((window.screen.width - width) / 2));
-        const top = Math.max(0, Math.round((window.screen.height - height) / 2));
-        const features = `popup=yes,width=${width},height=${height},left=${left},top=${top},toolbar=no,menubar=no,scrollbars=yes,resizable=yes`;
-        const popupWin = window.open(url, "RadarFM_RadiosComBr_Popup", features);
-        if (popupWin) {
-          popupWin.focus();
-        } else {
-          window.open(url, "_blank", "noopener,noreferrer");
-        }
-      }
-
-      liveBtn.addEventListener("click", openLivePopup);
-    })();
-  </script>
 
   <style>
     .site-footer .footer-social-bar .social-icon-circle {
