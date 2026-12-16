@@ -798,7 +798,12 @@
       </div>
       <article class="article-reader-card">
         <h1 id="readerTitle" style="font-family:var(--font-display);font-size:clamp(1.5rem,3vw,2.2rem);font-weight:800;color:var(--royal-800);margin-bottom:8px"></h1>
-        <span id="readerDate" style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:14px"></span>
+        <span id="readerDate" style="display:block;font-size:0.82rem;color:var(--text-muted);margin-bottom:18px"></span>
+        <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:18px">
+        <p id="readerSubtitle" style="font-size:1.05rem;font-weight:600;color:var(--text-muted);margin-bottom:16px"></p>
+        <div id="readerBodyAnchor" aria-hidden="true"></div>
+        <div id="readerBody" style="line-height:1.8;color:var(--text-main);font-size:1rem"></div>
+
         <div class="article-share-bar" id="articleShareBar" aria-label="Compartilhar matéria">
           <button type="button" class="article-share-btn" data-share-channel="whatsapp" aria-label="Compartilhar no WhatsApp" title="WhatsApp">
             <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
@@ -816,13 +821,52 @@
             <i class="fa-solid fa-link" aria-hidden="true"></i>
           </button>
         </div>
-        <img id="readerCover" src="" alt="" style="width:100%;max-height:460px;object-fit:cover;border-radius:14px;margin-bottom:18px">
-        <p id="readerSubtitle" style="font-size:1.05rem;font-weight:600;color:var(--text-muted);margin-bottom:16px"></p>
-        <div id="readerBodyAnchor" aria-hidden="true"></div>
-        <div id="readerBody" style="line-height:1.8;color:var(--text-main);font-size:1rem"></div>
       </article>
     </div>
   </section>
+
+  <style>
+    .article-reader-card #articleShareBar.article-share-bar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      flex-wrap: wrap !important;
+      gap: 14px !important;
+      margin-top: 28px !important;
+      padding: 18px 0 6px !important;
+      border-top: 1px solid var(--border-light, #e2e8f0) !important;
+      background: none !important;
+      background-color: transparent !important;
+      border-left: none !important;
+      border-right: none !important;
+      border-bottom: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .article-reader-card #articleShareBar .article-share-btn {
+      width: 48px !important;
+      height: 48px !important;
+      border-radius: 999px !important;
+      border: 1.5px solid rgba(5, 36, 162, 0.2) !important;
+      background: #ffffff !important;
+      color: var(--royal-800, #0524a2) !important;
+      font-size: 1.2rem !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      cursor: pointer !important;
+      box-shadow: 0 6px 16px rgba(5, 36, 162, 0.08) !important;
+      transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+    }
+
+    .article-reader-card #articleShareBar .article-share-btn:hover {
+      background: var(--royal-800, #0524a2) !important;
+      color: #ffffff !important;
+      border-color: var(--royal-800, #0524a2) !important;
+      transform: translateY(-2px) !important;
+    }
+  </style>
 
   <section class="section-block" id="privacyPolicySection" style="display:none;opacity:0;transition:opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1)" aria-live="polite">
     <div class="container">
@@ -1162,20 +1206,20 @@
               <i class="fa-brands fa-youtube" aria-hidden="true"></i>
             </a>
             <a href="https://www.radios.com.br/aovivo/radio-radar-fm/26640" 
-   target="_blank" 
-   rel="noopener" 
-   class="social-icon-circle" 
-   aria-label="Radios.com.br"
-   id="footerRadiosLink">
-    <img src="https://static.radios.com.br/img/logo-radiosnet-512-transparent.png"
-         alt="Radios.com.br"
-         aria-hidden="true">
-</a>
+              target="_blank" 
+              rel="noopener" 
+              class="social-icon-circle" 
+              aria-label="Radios.com.br"
+              id="footerRadiosLink">
+              <img src="https://static.radios.com.br/img/logo-radiosnet-512-transparent.png"
+                alt="Radios.com.br"
+                aria-hidden="true">
+            </a>
           </div>
 
           <div class="footer-cta-row">
             <a href="https://wa.me/5532985109726?text=Ol%C3%A1%2C%20gostaria%20de%20anunciar%20na%20Radar%20FM%2087.9" target="_blank" rel="noopener" class="btn-outline-white" style="padding:10px 22px">ANUNCIE</a>
-            <button type="button" id="footerPlayLiveBtn" onclick="event.preventDefault(); event.stopPropagation(); if (typeof toggleRadioStream === 'function') toggleRadioStream();" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800)">OUÇA AO VIVO</button>
+            <button type="button" id="footerPlayLiveBtn" class="btn-royal-pill" style="padding:10px 22px;background:#ffffff;color:var(--royal-800)">OUÇA AO VIVO</button>
           </div>
 
           <div class="footer-address">
@@ -1195,7 +1239,7 @@
         </div>
       </div>
 
-    <div class="footer-copyright" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:0.72rem;opacity:0.8;">
+      <div class="footer-copyright" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:0.72rem;opacity:0.8;">
         <span>Radar FM 87.9 Muriaé - MG • CNPJ 60.433.298/0001-55. Todos os direitos reservados.</span>
         <span>Desenvolvido com ❤ por: Althieres Dias</span>
       </div>
@@ -1204,6 +1248,32 @@
       </div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      const footerLiveBtn = document.getElementById("footerPlayLiveBtn");
+      if (!footerLiveBtn) return;
+
+      footerLiveBtn.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const targetUrl = "https://www.radios.com.br/aovivo/radio-radar-fm/26640";
+        const width = 440;
+        const height = 680;
+        const left = Math.max(0, Math.round((window.screen.width - width) / 2));
+        const top = Math.max(0, Math.round((window.screen.height - height) / 2));
+        const features = `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,status=yes,location=yes,toolbar=no,menubar=no`;
+
+        const popupWin = window.open(targetUrl, "RadarRadiosNetPopup", features);
+        if (popupWin && !popupWin.closed) {
+          popupWin.focus();
+        } else {
+          window.open(targetUrl, "_blank", "noopener");
+        }
+      });
+    })();
+  </script>
 
   <style>
     .site-footer .footer-social-bar .social-icon-circle {
