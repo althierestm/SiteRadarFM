@@ -46,10 +46,11 @@ const state = {
   currentProgramTitle: "Programação Radar FM",
   currentTrack: {
     artist: "RADAR FM 87.9",
-    title: "A RÁDIO DE MURIAÉ",
+    title: "Sempre no seu Radar!",
     cover: RADAR_CONFIG.defaultSettings.logoUrl
   },
   trackStats: {},
+  articleViews: {},
   fontScale: 1,
   activeArticleId: null,
   userLocation: null
@@ -548,6 +549,160 @@ function buildTrackDocId(artist, title) {
   const raw = `${(artist || "").trim()}___${(title || "").trim()}`.toLowerCase();
   const safe = raw.replace(/[^a-z0-9_\- àáâãéêíóôõúüç]/gi, "").trim().replace(/\s+/g, "_").slice(0, 120);
   return safe || "faixa_sem_titulo";
+}
+
+function buildArticleViewDocId(articleId) {
+  const raw = String(articleId || "materia").trim();
+  return raw.replace(/[^a-zA-Z0-9_\-]/g, "_").slice(0, 140) || "materia";
+}
+
+function getArticleShareUrl(item) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set("noticia", String(item.id));
+    url.searchParams.delete("id");
+    return url.toString();
+  } catch (e) {
+    return `${window.location.origin}${window.location.pathname}?noticia=${encodeURIComponent(String(item.id))}`;
+  }
+}
+
+function syncArticleViewsDisplay(articleId) {
+  const countEl = document.getElementById("readerViewsCount");
+  if (!countEl || !articleId) return;
+  const docId = buildArticleViewDocId(articleId);
+  const views = Number(state.articleViews[docId]?.views || 0);
+  countEl.textContent = views.toLocaleString("pt-BR");
+}
+
+async function registerArticleView(item) {
+  if (!item || !item.id) return;
+  const docId = buildArticleViewDocId(item.id);
+  const sessionKey = `radar_viewed_article_${docId}`;
+
+  if (sessionStorage.getItem(sessionKey)) {
+    syncArticleViewsDisplay(item.id);
+    return;
+  }
+
+  sessionStorage.setItem(sessionKey, "1");
+  const currentLocal = Number(state.articleViews[docId]?.views || 0);
+  state.articleViews[docId] = {
+    ...(state.articleViews[docId] || {}),
+    articleId: String(item.id),
+    title: item.title || "",
+    views: currentLocal + 1
+  };
+  syncArticleViewsDisplay(item.id);
+
+  const docRef = db.collection("article_views").doc(docId);
+  try {
+    const updatedViews = await db.runTransaction(async tx => {
+      const snap = await tx.get(docRef);
+      const prev = snap.exists ? Number(snap.data().views || 0) : 0;
+      const next = prev + 1;
+      tx.set(docRef, {
+        articleId: String(item.id),
+        title: item.title || "",
+        views: next,
+        updatedAt: Date.now()
+      }, { merge: true });
+      return next;
+    });
+
+    state.articleViews[docId] = {
+      ...(state.articleViews[docId] || {}),
+      views: updatedViews
+    };
+    if (String(state.activeArticleId) === String(item.id)) {
+      syncArticleViewsDisplay(item.id);
+    }
+  } catch (e) {}
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {}
+  }
+
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function handleShareCurrentArticle(channel) {
+  const item = findArticleById(state.activeArticleId);
+  if (!item) return;
+
+  const shareUrl = getArticleShareUrl(item);
+  const shareTitle = item.title || "Radar FM 87.9";
+  const shareText = `${shareTitle} — Radar FM 87.9`;
+
+  if (channel === "copy") {
+    const copied = await copyTextToClipboard(shareUrl);
+    const labelEl = document.getElementById("copyArticleLinkLabel");
+    if (copied) {
+      if (labelEl) {
+        const prev = labelEl.textContent;
+        labelEl.textContent = "Link copiado!";
+        setTimeout(() => {
+          labelEl.textContent = prev || "Copiar link";
+        }, 2200);
+      }
+      showToast("Link da matéria copiado para a área de transferência.");
+    } else {
+      showToast("Não foi possível copiar o link automaticamente.");
+    }
+    return;
+  }
+
+  if (channel === "whatsapp") {
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+
+  if (channel === "facebook") {
+    const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+    window.open(fbUrl, "_blank", "noopener,noreferrer,width=640,height=520");
+    return;
+  }
+
+  if (channel === "x") {
+    const xUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`;
+    window.open(xUrl, "_blank", "noopener,noreferrer,width=640,height=480");
+    return;
+  }
+
+  if (channel === "native") {
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl
+        });
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    await handleShareCurrentArticle("copy");
+  }
 }
 
 function showToast(msg) {
@@ -2003,6 +2158,8 @@ function renderArticleReader(articleId, shouldScroll = true) {
   }
 
   applySeoForArticle(item);
+  syncArticleViewsDisplay(item.id);
+  registerArticleView(item);
 
   const mainTheme = getCategoryTheme(item, item.badge || "");
   const tags = Array.isArray(item.tags) && item.tags.length ? item.tags : [item.badge || "NOTÍCIAS"];
@@ -2763,6 +2920,20 @@ function bindFirestoreRealtime() {
     () => {}
   );
 
+  db.collection("article_views").onSnapshot(
+    snap => {
+      const map = { ...state.articleViews };
+      snap.docs.forEach(d => {
+        map[d.id] = { id: d.id, ...d.data() };
+      });
+      state.articleViews = map;
+      if (state.activeArticleId) {
+        syncArticleViewsDisplay(state.activeArticleId);
+      }
+    },
+    () => {}
+  );
+
   const collections = [
     ["banners", "banners", () => renderBanners()],
     ["promos", "promos", () => renderPromos()],
@@ -2863,6 +3034,20 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("click", event => {
+    const shareBtn = event.target.closest("[data-share-channel]");
+    if (shareBtn) {
+      event.preventDefault();
+      handleShareCurrentArticle(shareBtn.getAttribute("data-share-channel"));
+      return;
+    }
+
+    const copyBtn = event.target.closest('[data-copy-article-link="true"]');
+    if (copyBtn) {
+      event.preventDefault();
+      handleShareCurrentArticle("copy");
+      return;
+    }
+
     const progressSeg = event.target.closest(".hero-progress-seg[data-banner-index]");
     if (progressSeg) {
       event.preventDefault();
