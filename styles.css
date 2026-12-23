@@ -486,6 +486,24 @@ html.high-contrast .station-badge-box {
   white-space: nowrap;
 }
 
+#muriaeWeatherIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  flex-shrink: 0;
+}
+
+#muriaeWeatherIcon[data-weather-icon="sun"],
+#muriaeWeatherIcon[data-weather-icon="clear"] {
+  color: #eab308;
+}
+
+#muriaeWeatherIcon[data-weather-icon="rain"],
+#muriaeWeatherIcon[data-weather-icon="storm"] {
+  color: #2563eb;
+}
+
 html.high-contrast .weather-widget,
 html.high-contrast .live-freq-big,
 html.high-contrast .track-title,
@@ -519,7 +537,107 @@ html.high-contrast .btn-outline-royal:hover {
   gap: 14px;
 }
 
+/* =========================================================
+   ANEL VAZADO GIRATÓRIO COM DEGRADÊ AZUL (PLAY / PAUSE)
+   ========================================================= */
+.play-ring-wrap {
+  --ring-size: 74px;
+  --ring-thickness: 3.5px;
+  --ring-speed: 2.8s;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.play-ring-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: var(--ring-thickness);
+  background: conic-gradient(
+    from 0deg,
+    #031358 0deg,
+    #0524a2 110deg,
+    #1e37d9 210deg,
+    #60a5fa 285deg,
+    transparent 332deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.45;
+  transform: rotate(0deg);
+  transition: opacity 0.25s ease, filter 0.25s ease;
+  will-change: transform;
+}
+
+.play-ring-wrap[data-radio-playing="true"]::before,
+.play-ring-wrap:has([data-radio-playing="true"])::before,
+.play-ring-wrap.is-playing::before,
+.play-ring-wrap.playing::before {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(30, 55, 217, 0.45));
+  animation: radarBlueRingSpin var(--ring-speed) linear infinite;
+}
+
+.play-ring-wrap.mini-play-wrap {
+  --ring-size: 44px;
+  --ring-thickness: 2.5px;
+}
+
+.play-ring-wrap.player-bar-play {
+  --ring-size: 46px;
+  --ring-thickness: 2.5px;
+}
+
+.play-ring-wrap.player-bar-play::before {
+  background: conic-gradient(
+    from 0deg,
+    #ffffff 0deg,
+    #93c5fd 130deg,
+    #38bdf8 235deg,
+    #e0f2fe 295deg,
+    transparent 334deg,
+    transparent 360deg
+  );
+}
+
+.play-ring-wrap.player-bar-play[data-radio-playing="true"]::before,
+.play-ring-wrap.player-bar-play:has([data-radio-playing="true"])::before,
+.play-ring-wrap.player-bar-play.is-playing::before,
+.play-ring-wrap.player-bar-play.playing::before {
+  filter: drop-shadow(0 0 8px rgba(147, 197, 253, 0.65));
+}
+
+html.high-contrast .play-ring-wrap::before {
+  background: conic-gradient(
+    from 0deg,
+    #1d4ed8 0deg,
+    #3b82f6 130deg,
+    #93c5fd 245deg,
+    #dbeafe 300deg,
+    transparent 334deg,
+    transparent 360deg
+  );
+}
+
+@keyframes radarBlueRingSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .play-circle-btn {
+  position: relative;
+  z-index: 1;
   width: 64px;
   height: 64px;
   border-radius: 50%;
@@ -995,6 +1113,8 @@ html.high-contrast .mini-bottom-bar {
 }
 
 .mini-play-btn {
+  position: relative;
+  z-index: 1;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -1091,6 +1211,8 @@ html.high-contrast .mini-subtle-arrow {
 }
 
 .mini-bar-play-btn {
+  position: relative;
+  z-index: 1;
   width: 38px;
   height: 38px;
   flex-shrink: 0;
@@ -2241,6 +2363,12 @@ html.high-contrast .next-show-row:hover {
   margin-bottom: 22px;
 }
 
+.footer-brand-logo--aligned {
+  display: block;
+  margin-left: 0;
+  margin-right: auto;
+}
+
 .footer-nav-col {
   display: flex;
   flex-direction: column;
@@ -2397,9 +2525,6 @@ html.high-contrast #searchInput {
   border-color: #2e2e2e;
 }
 
-/* =========================================================
-   GRADE COMPLETA — SCHEDULE MODAL REFINADO
-   ========================================================= */
 #scheduleModal .modal-box {
   max-width: 860px;
   padding: 0;
@@ -2668,7 +2793,6 @@ html.high-contrast #fullScheduleModalList > div > *:last-child {
   margin-bottom: 16px;
 }
 
-/* Contador de visualizações apenas para o admin */
 .article-views-badge,
 #readerViewsCount {
   display: none !important;
