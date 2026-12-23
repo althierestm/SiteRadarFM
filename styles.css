@@ -3444,3 +3444,43 @@ html.dark .radar-about-freq,
     border-radius: 16px;
   }
 }
+.site-footer .footer-grid > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.site-footer #footerLogo.footer-logo,
+.site-footer #footerLogo.footer-logo-clean,
+.site-footer #footerLogo.footer-brand-logo--aligned {
+  width: auto;
+  max-width: 215px;
+  height: 54px;
+  margin: 0 0 10px 0;
+  padding: 0;
+  object-fit: contain;
+  object-position: left center;
+  transform: translateY(-4px);
+}
+
+.site-footer .footer-grid > div:first-child .footer-nav-col {
+  margin-top: 0;
+  gap: 7px;
+  transform: translateY(-4px);
+}
+
+@media (max-width: 1080px) {
+  .site-footer #footerLogo.footer-logo,
+  .site-footer #footerLogo.footer-logo-clean,
+  .site-footer #footerLogo.footer-brand-logo--aligned {
+    height: 48px;
+    max-width: 190px;
+    margin-bottom: 8px;
+    transform: none;
+  }
+
+  .site-footer .footer-grid > div:first-child .footer-nav-col {
+    transform: none;
+  }
+}
