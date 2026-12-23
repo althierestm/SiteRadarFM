@@ -155,6 +155,15 @@ const CATEGORY_COLORS = {
   }
 };
 
+const SCHEDULE_THEME = {
+  onAirTime: "#ffffff",
+  onAirTitle: "#ffffff",
+  onAirHost: "rgba(255, 255, 255, 0.92)",
+  nextTime: "#0524a2",
+  nextTitle: "#0524a2",
+  nextHost: "#3b5998"
+};
+
 const STATE_NAME_TO_UF = {
   "acre": "AC", "alagoas": "AL", "amapá": "AP", "amapa": "AP", "amazonas": "AM",
   "bahia": "BA", "ceará": "CE", "ceara": "CE", "distrito federal": "DF",
@@ -1029,6 +1038,25 @@ function closeStudioLiveTab() {
   if (videoEl) videoEl.pause();
 }
 
+function syncPlayerRingPlayingState() {
+  const playing = Boolean(state.isPlaying);
+  const btnIds = ["mainPlayBtn", "miniPlayBtn", "miniBarPlayBtn", "modalPlayBtn"];
+
+  btnIds.forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle("is-playing", playing);
+    btn.setAttribute("data-radio-playing", playing ? "true" : "false");
+    const wrapper = btn.closest(".play-ring-wrap, .player-play-wrap, .mini-play-wrap, .player-bar-play");
+    if (wrapper) {
+      wrapper.classList.toggle("is-playing", playing);
+      wrapper.setAttribute("data-radio-playing", playing ? "true" : "false");
+    }
+  });
+
+  document.body.classList.toggle("radar-radio-playing", playing);
+}
+
 function updatePlayIcons() {
   const playSvg = `<polygon points="6 4 20 12 6 20 6 4"/>`;
   const pauseSvg = `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`;
@@ -1037,6 +1065,7 @@ function updatePlayIcons() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = icon;
   });
+  syncPlayerRingPlayingState();
 }
 
 function toggleRadioStream() {
@@ -1176,6 +1205,33 @@ function initRdsStream() {
   } catch (e) {}
 }
 
+function getWeatherIconMarkup(weatherCode) {
+  const code = Number(weatherCode);
+  if (code >= 95) {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>`;
+  }
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 13v8"/><path d="M8 13v8"/><path d="M12 15v8"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>`;
+  }
+  if (code === 0 || code === 1) {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+  }
+  return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
+}
+
+function applyWeatherIcon(weatherCode) {
+  const iconEl = document.getElementById("muriaeWeatherIcon") || document.querySelector("[data-weather-icon]");
+  if (!iconEl) return;
+  const code = Number(weatherCode);
+  let stateName = "cloud";
+  if (code >= 95) stateName = "storm";
+  else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) stateName = "rain";
+  else if (code === 0 || code === 1) stateName = "sun";
+
+  iconEl.setAttribute("data-weather-state", stateName);
+  iconEl.innerHTML = getWeatherIconMarkup(code);
+}
+
 async function fetchWeatherByCoords(lat, lon) {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`;
@@ -1184,6 +1240,7 @@ async function fetchWeatherByCoords(lat, lon) {
     if (data.current_weather && typeof data.current_weather.temperature === "number") {
       const tempEl = document.getElementById("muriaeTemp");
       if (tempEl) tempEl.textContent = `${Math.round(data.current_weather.temperature)}°`;
+      applyWeatherIcon(data.current_weather.weathercode);
     }
   } catch (e) {}
 }
@@ -2811,15 +2868,15 @@ function renderSchedule(fromFirestore = false) {
         <div class="on-air-card">
           <div class="on-air-time-col">
             <div class="on-air-badge">NO AR</div>
-            <div class="on-air-hours">${(current.startTime || "00:00").replace(":", "h")} às ${(current.endTime || "23:59").replace(":", "h")}</div>
+            <div class="on-air-hours" style="color:${SCHEDULE_THEME.onAirTime}">${(current.startTime || "00:00").replace(":", "h")} às ${(current.endTime || "23:59").replace(":", "h")}</div>
           </div>
           <div class="on-air-desc-col">
-            <h3>${current.title || ""}</h3>
+            <h3 style="color:${SCHEDULE_THEME.onAirTitle}">${current.title || ""}</h3>
             <p>${current.description || ""}</p>
           </div>
           <div class="on-air-host-col">
             ${fromFirestore && current.hostImage ? `<img src="${getSafeImageUrl(current.hostImage)}" ${getFallbackLogoAttr()} alt="${current.host || ""}">` : ""}
-            <span>${current.host || ""}</span>
+            <span style="color:${SCHEDULE_THEME.onAirHost}">${current.host || ""}</span>
           </div>
         </div>
       `;
@@ -2830,10 +2887,10 @@ function renderSchedule(fromFirestore = false) {
       nextList.innerHTML = [next1, next2].filter(Boolean).map(item => `
         <div class="next-show-row">
           <div class="next-show-left">
-            <span class="next-show-time">${(item.startTime || "").replace(":", "h")}</span>
-            <span class="next-show-name">${item.title || ""}</span>
+            <span class="next-show-time" style="color:${SCHEDULE_THEME.nextTime}">${(item.startTime || "").replace(":", "h")}</span>
+            <span class="next-show-name" style="color:${SCHEDULE_THEME.nextTitle}">${item.title || ""}</span>
           </div>
-          <span class="next-show-host">${item.host || ""}</span>
+          <span class="next-show-host" style="color:${SCHEDULE_THEME.nextHost}">${item.host || ""}</span>
         </div>
       `).join("");
     }
@@ -2847,15 +2904,15 @@ function renderSchedule(fromFirestore = false) {
         return `
           <div class="next-show-row">
             <div class="next-show-left">
-              <span class="next-show-time">${item.startTime || ""} - ${item.endTime || ""}</span>
+              <span class="next-show-time" style="color:${SCHEDULE_THEME.nextTime}">${item.startTime || ""} - ${item.endTime || ""}</span>
               <div>
-                <div class="next-show-name">${item.title || ""}</div>
+                <div class="next-show-name" style="color:${SCHEDULE_THEME.nextTitle}">${item.title || ""}</div>
                 <div style="font-size:0.78rem;color:var(--text-muted)">${item.description || ""}</div>
               </div>
             </div>
             <div class="schedule-modal-host">
               <img src="${hostAvatar}" ${getFallbackLogoAttr()} alt="${hostLabel}">
-              <span>${hostLabel}</span>
+              <span style="color:${SCHEDULE_THEME.nextHost}">${hostLabel}</span>
             </div>
           </div>
         `;
@@ -2896,6 +2953,7 @@ function applySettingsToDom() {
   const footerLogoEl = document.getElementById("footerLogo");
   if (footerLogoEl) {
     footerLogoEl.src = s.footerLogoUrl || RADAR_CONFIG.defaultSettings.footerLogoUrl;
+    footerLogoEl.classList.add("footer-brand-logo--aligned");
   }
 
   const watermarkEl = document.getElementById("radarStudioWatermark");
@@ -3130,6 +3188,7 @@ document.addEventListener("DOMContentLoaded", () => {
   stripShareButtonTexts();
   initLockScreenMediaSessionHandlers();
   applySettingsToDom();
+  updatePlayIcons();
   renderBanners();
   renderPromos();
   renderArtists();
