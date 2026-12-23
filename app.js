@@ -2202,7 +2202,7 @@ function renderArticleBodyWithPhotos(item) {
   }
 
   if (item.externalUrl) {
-    html += `<p style="margin-top:18px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa na fonte original</a></p>`;
+    html += `<p style="margin-top:18px"><a href="${item.externalUrl}" target="_blank" rel="noopener noreferrer" class="btn-outline-royal">Ler matéria completa</a></p>`;
   }
 
   const related = getRelatedArticles(item, 4);
