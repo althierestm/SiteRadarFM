@@ -1,5 +1,6 @@
 (function () {
   const RTDB_URL = "https://site-radar-fm-default-rtdb.firebaseio.com";
+  const SHUFFLE_STORAGE_KEY = "radar_autodj_shuffle_bag_v1";
 
   const state = {
     db: null,
@@ -13,7 +14,7 @@
     muted: false,
     advancing: false,
     lastAdvancedKey: "",
-    recentTrackIds: [],
+    playedIdsInCycle: [],
     listenerId: "",
     heartbeatId: null,
     advanceWatchId: null,
@@ -31,6 +32,34 @@
     return id;
   }
 
+  function loadPlayedCycle() {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(SHUFFLE_STORAGE_KEY) || "[]");
+      state.playedIdsInCycle = Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (_) {
+      state.playedIdsInCycle = [];
+    }
+  }
+
+  function savePlayedCycle() {
+    try {
+      sessionStorage.setItem(SHUFFLE_STORAGE_KEY, JSON.stringify(state.playedIdsInCycle));
+    } catch (_) {}
+  }
+
+  function markTrackPlayed(trackId) {
+    const id = cleanStr(trackId, "");
+    if (!id) return;
+    if (!state.playedIdsInCycle.includes(id)) {
+      state.playedIdsInCycle.push(id);
+    }
+    const validIds = new Set(state.library.filter(t => t.active && t.url).map(t => t.id));
+    if (validIds.size > 1 && state.playedIdsInCycle.filter(x => validIds.has(x)).length >= validIds.size) {
+      state.playedIdsInCycle = [id];
+    }
+    savePlayedCycle();
+  }
+
   function nowServerMs() {
     return Date.now() + (Number(state.serverOffsetMs) || 0);
   }
@@ -39,6 +68,28 @@
     if (v === undefined || v === null) return fallback;
     const s = String(v).trim();
     return s || fallback;
+  }
+
+  function sanitizeRtdbPayload(obj) {
+    const out = {};
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      if (v === undefined) return;
+      if (v && typeof v === "object" && !Array.isArray(v)) {
+        out[k] = sanitizeRtdbPayload(v);
+      } else {
+        out[k] = v;
+      }
+    });
+    return out;
+  }
+
+  function normalizeSearchText(v) {
+    return String(v || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
   }
 
   function normalizeTrack(id, raw) {
@@ -56,6 +107,7 @@
       url,
       duracao,
       categoria,
+      ouvinte: cleanStr(d.ouvinte || d.nome, ""),
       active: d.active !== false
     };
   }
@@ -105,19 +157,25 @@
     const valid = state.library.filter(t => t.active && t.url);
     if (!valid.length) return null;
 
+    const currentId = cleanStr(state.nowPlaying?.id || state.nowPlaying?.trackId, "");
+    const playedSet = new Set(state.playedIdsInCycle);
+    if (currentId) playedSet.add(currentId);
+
     const block = getActiveBlock();
     const cat = block?.category ? cleanStr(block.category).toLowerCase() : "";
-    let pool = cat ? valid.filter(t => t.categoria === cat) : valid;
-    if (!pool.length) pool = valid;
+    const catPool = cat ? valid.filter(t => t.categoria === cat) : valid;
 
-    const currentId = state.nowPlaying?.id || state.nowPlaying?.trackId || "";
-    const recent = new Set(state.recentTrackIds.slice(-6));
-    if (currentId) recent.add(currentId);
+    let candidates = catPool.filter(t => !playedSet.has(t.id));
+    if (!candidates.length) candidates = valid.filter(t => !playedSet.has(t.id));
 
-    let candidates = pool.filter(t => !recent.has(t.id));
-    if (!candidates.length) candidates = pool.filter(t => t.id !== currentId);
-    if (!candidates.length) candidates = pool;
+    if (!candidates.length) {
+      state.playedIdsInCycle = currentId ? [currentId] : [];
+      savePlayedCycle();
+      const fallback = catPool.filter(t => t.id !== currentId);
+      candidates = fallback.length ? fallback : valid.filter(t => t.id !== currentId);
+    }
 
+    if (!candidates.length) candidates = valid;
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
@@ -130,74 +188,62 @@
     const validJingles = state.jingles.filter(j => j.url);
     const validQueue = state.queue.filter(q => q.url);
 
+    let rawPayload = null;
+    let consumedQueueId = null;
+
     if (validQueue.length && useJingleBeforeReq && prev?.tipo !== "vinheta" && validJingles.length) {
       const j = validJingles[Math.floor(Math.random() * validJingles.length)];
-      return {
-        payload: {
-          tipo: "vinheta",
-          id: j.id,
-          trackId: j.id,
-          titulo: j.titulo,
-          artista: "Radar FM 87.9",
-          url: j.url,
-          duracao: j.duracao,
-          iniciadoEm: startedAt,
-          startedAt: startedAt,
-          active: true,
-          pedidoPor: null,
-          musicasDesdeUltimaVinheta: 0
-        },
-        consumedQueueId: null
+      rawPayload = {
+        tipo: "vinheta",
+        id: j.id,
+        trackId: j.id,
+        titulo: j.titulo,
+        artista: "Radar FM 87.9",
+        url: j.url,
+        duracao: j.duracao,
+        iniciadoEm: startedAt,
+        startedAt,
+        active: true,
+        pedidoPor: null,
+        musicasDesdeUltimaVinheta: 0
       };
-    }
-
-    if (validQueue.length) {
+    } else if (validQueue.length) {
       const req = validQueue[0];
-      return {
-        payload: {
-          tipo: "pedido",
-          id: req.trackId || req.id,
-          trackId: req.trackId || req.id,
-          titulo: req.titulo,
-          artista: req.artista,
-          url: req.url,
-          duracao: req.duracao,
-          iniciadoEm: startedAt,
-          startedAt: startedAt,
-          active: true,
-          pedidoPor: cleanStr(req.ouvinte || req.nome, "Ouvinte"),
-          musicasDesdeUltimaVinheta: prevCount + 1
-        },
-        consumedQueueId: req.id
+      rawPayload = {
+        tipo: "pedido",
+        id: req.trackId || req.id,
+        trackId: req.trackId || req.id,
+        titulo: req.titulo,
+        artista: req.artista,
+        url: req.url,
+        duracao: req.duracao,
+        iniciadoEm: startedAt,
+        startedAt,
+        active: true,
+        pedidoPor: cleanStr(req.ouvinte, "Ouvinte"),
+        musicasDesdeUltimaVinheta: prevCount + 1
       };
-    }
-
-    if (prev?.tipo !== "vinheta" && prevCount >= everyN && validJingles.length) {
+      consumedQueueId = req.id;
+    } else if (prev?.tipo !== "vinheta" && prevCount >= everyN && validJingles.length) {
       const j = validJingles[Math.floor(Math.random() * validJingles.length)];
-      return {
-        payload: {
-          tipo: "vinheta",
-          id: j.id,
-          trackId: j.id,
-          titulo: j.titulo,
-          artista: "Radar FM 87.9",
-          url: j.url,
-          duracao: j.duracao,
-          iniciadoEm: startedAt,
-          startedAt: startedAt,
-          active: true,
-          pedidoPor: null,
-          musicasDesdeUltimaVinheta: 0
-        },
-        consumedQueueId: null
+      rawPayload = {
+        tipo: "vinheta",
+        id: j.id,
+        trackId: j.id,
+        titulo: j.titulo,
+        artista: "Radar FM 87.9",
+        url: j.url,
+        duracao: j.duracao,
+        iniciadoEm: startedAt,
+        startedAt,
+        active: true,
+        pedidoPor: null,
+        musicasDesdeUltimaVinheta: 0
       };
-    }
-
-    const nextTrk = pickNextLibraryTrack();
-    if (!nextTrk) return null;
-
-    return {
-      payload: {
+    } else {
+      const nextTrk = pickNextLibraryTrack();
+      if (!nextTrk) return null;
+      rawPayload = {
         tipo: "musica",
         id: nextTrk.id,
         trackId: nextTrk.id,
@@ -206,13 +252,30 @@
         url: nextTrk.url,
         duracao: nextTrk.duracao,
         iniciadoEm: startedAt,
-        startedAt: startedAt,
+        startedAt,
         active: true,
         pedidoPor: null,
         musicasDesdeUltimaVinheta: prevCount + 1
-      },
-      consumedQueueId: null
-    };
+      };
+    }
+
+    const safePayload = sanitizeRtdbPayload({
+      tipo: cleanStr(rawPayload.tipo, "musica"),
+      id: cleanStr(rawPayload.id, "trk_" + Date.now()),
+      trackId: cleanStr(rawPayload.trackId || rawPayload.id, "trk_" + Date.now()),
+      titulo: cleanStr(rawPayload.titulo, "Sem título"),
+      artista: cleanStr(rawPayload.artista, "Radar FM 87.9"),
+      url: cleanStr(rawPayload.url, ""),
+      duracao: Number.isFinite(Number(rawPayload.duracao)) && Number(rawPayload.duracao) >= 2 ? Number(rawPayload.duracao) : 180,
+      iniciadoEm: Number(rawPayload.iniciadoEm || startedAt),
+      startedAt: Number(rawPayload.startedAt || startedAt),
+      active: rawPayload.active !== false,
+      pedidoPor: rawPayload.pedidoPor ? cleanStr(rawPayload.pedidoPor) : null,
+      musicasDesdeUltimaVinheta: Number(rawPayload.musicasDesdeUltimaVinheta || 0)
+    });
+
+    if (!safePayload.url) return null;
+    return { payload: safePayload, consumedQueueId };
   }
 
   async function advanceLiveStream(force = false) {
@@ -225,7 +288,7 @@
     }
 
     const built = buildNextEstadoPayload(prev);
-    if (!built || !built.payload.url) return;
+    if (!built || !built.payload || !built.payload.url) return;
 
     state.advancing = true;
     setStatusError("");
@@ -245,8 +308,7 @@
         const saved = tx.snapshot.val();
         state.lastAdvancedKey = `${cleanStr(saved?.id)}_${Number(saved?.iniciadoEm || saved?.startedAt || 0)}`;
         if (saved?.tipo === "musica" && saved?.id) {
-          state.recentTrackIds.push(saved.id);
-          state.recentTrackIds = state.recentTrackIds.slice(-12);
+          markTrackPlayed(saved.id);
         }
         if (built.consumedQueueId) {
           await state.db.ref(`autodj/fila_pedidos/${built.consumedQueueId}`).remove().catch(() => {});
@@ -263,8 +325,7 @@
     if (!np || !np.url) return 0;
     const startMs = Number(np.iniciadoEm ?? np.startedAt ?? 0);
     if (!startMs) return 0;
-    const elapsed = (nowServerMs() - startMs) / 1000;
-    return Math.max(0, elapsed);
+    return Math.max(0, (nowServerMs() - startMs) / 1000);
   }
 
   function seekToLiveOffset(np) {
@@ -299,6 +360,14 @@
     audio.play().catch(() => {});
   }
 
+  function escapeText(v) {
+    return String(v || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function renderUI() {
     const np = state.nowPlaying;
     if (state.els.badge) {
@@ -330,14 +399,6 @@
       .join("");
   }
 
-  function escapeText(v) {
-    return String(v || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
   function syncAudioWithNowPlaying(np) {
     const audio = state.audio;
     if (!audio) return;
@@ -361,51 +422,86 @@
     seekToLiveOffset(np);
   }
 
+  function scoreTrackMatch(track, terms) {
+    const artistNorm = normalizeSearchText(track.artista);
+    const titleNorm = normalizeSearchText(track.titulo);
+    const hay = `${artistNorm} ${titleNorm}`;
+    if (!terms.every(term => hay.includes(term))) return -1;
+
+    let score = 0;
+    if (artistNorm.startsWith(terms[0])) score += 30;
+    if (artistNorm.includes(terms[0])) score += 20;
+    if (titleNorm.startsWith(terms[0])) score += 15;
+    return score;
+  }
+
   function bindSearchAndRequest() {
     const input = state.els.searchInput;
     const nameInput = state.els.listenerName;
     const resultsBox = state.els.searchResults;
     if (!input || !resultsBox) return;
 
+    resultsBox.style.maxHeight = "260px";
+    resultsBox.style.overflowY = "auto";
+    resultsBox.style.borderRadius = "10px";
+    resultsBox.style.border = "1px solid rgba(255,255,255,.14)";
+    resultsBox.style.background = "#111318";
+
     const renderMatches = () => {
-      const q = input.value.trim().toLowerCase();
-      if (!q) {
+      const terms = normalizeSearchText(input.value).split(" ").filter(Boolean);
+      if (!terms.length) {
         resultsBox.innerHTML = "";
         resultsBox.style.display = "none";
         return;
       }
+
       const matches = state.library
-        .filter(t => t.active && t.url && (`${t.artista} ${t.titulo}`.toLowerCase().includes(q)))
-        .slice(0, 8);
+        .filter(t => t.active && t.url)
+        .map(t => ({ track: t, score: scoreTrackMatch(t, terms) }))
+        .filter(x => x.score >= 0)
+        .sort((a, b) => b.score - a.score || a.track.artista.localeCompare(b.track.artista, "pt-BR"))
+        .slice(0, 30)
+        .map(x => x.track);
 
       if (!matches.length) {
-        resultsBox.innerHTML = `<div style="padding:8px;opacity:.7">Nenhuma música encontrada.</div>`;
+        resultsBox.innerHTML = `<div style="padding:10px 12px;opacity:.75;font-size:.9rem">Nenhuma música encontrada para esse artista ou título.</div>`;
         resultsBox.style.display = "block";
         return;
       }
 
       resultsBox.innerHTML = matches
-        .map(t => `<button type="button" data-trk-id="${escapeText(t.id)}" style="display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:#fff;cursor:pointer"><strong>${escapeText(t.titulo)}</strong> — ${escapeText(t.artista)}</button>`)
+        .map(t => `
+          <button type="button" data-trk-id="${escapeText(t.id)}"
+            style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:#fff;cursor:pointer">
+            <span>
+              <strong style="display:block;font-size:.94rem">${escapeText(t.titulo)}</strong>
+              <small style="opacity:.75;font-size:.82rem">${escapeText(t.artista)}</small>
+            </span>
+            <span style="font-size:.78rem;padding:4px 8px;border-radius:999px;background:#1d4ed8;color:#fff;flex-shrink:0">Pedir</span>
+          </button>
+        `)
         .join("");
       resultsBox.style.display = "block";
     };
 
     input.addEventListener("input", renderMatches);
+    input.addEventListener("focus", renderMatches);
+
     resultsBox.addEventListener("click", async e => {
       const btn = e.target.closest("[data-trk-id]");
       if (!btn) return;
       const trk = state.library.find(t => t.id === btn.dataset.trkId);
       if (!trk) return;
       const ouvinte = cleanStr(nameInput?.value, "Ouvinte");
-      await state.db.ref("autodj/fila_pedidos").push({
+      await state.db.ref("autodj/fila_pedidos").push(sanitizeRtdbPayload({
         trackId: trk.id,
-        titulo: trk.titulo,
-        artista: trk.artista,
-        url: trk.url,
-        duracao: trk.duracao,
+        titulo: cleanStr(trk.titulo, "Sem título"),
+        artista: cleanStr(trk.artista, "Radar FM 87.9"),
+        url: cleanStr(trk.url, ""),
+        duracao: Number.isFinite(Number(trk.duracao)) ? Number(trk.duracao) : 180,
         ouvinte,
         criadoEm: nowServerMs()
-      });
+      }));
       input.value = "";
       resultsBox.innerHTML = "";
       resultsBox.style.display = "none";
@@ -437,6 +533,7 @@
       state.db = firebase.database();
     }
 
+    loadPlayedCycle();
     state.listenerId = getOrCreateListenerId();
     state.audio = document.getElementById("autodjAudio") || new Audio();
     state.audio.preload = "auto";
@@ -467,7 +564,6 @@
     state.audio.addEventListener("ended", () => advanceLiveStream(true));
     bindSearchAndRequest();
 
-    // Offset real do servidor RTDB
     state.db.ref(".info/serverTimeOffset").on("value", snap => {
       state.serverOffsetMs = Number(snap.val() || 0);
       if (state.nowPlaying) seekToLiveOffset(state.nowPlaying);
@@ -514,6 +610,9 @@
         state.nowPlaying.active = val.active !== false;
         state.nowPlaying.pedidoPor = val.pedidoPor || null;
         state.nowPlaying.musicasDesdeUltimaVinheta = Number(val.musicasDesdeUltimaVinheta || 0);
+        if (state.nowPlaying.tipo === "musica" && (state.nowPlaying.id || state.nowPlaying.trackId)) {
+          markTrackPlayed(state.nowPlaying.trackId || state.nowPlaying.id);
+        }
       }
       renderUI();
       syncAudioWithNowPlaying(state.nowPlaying);
