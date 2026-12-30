@@ -2,6 +2,9 @@ firebase.initializeApp(RADAR_CONFIG.firebase);
 const db = firebase.firestore();
 
 const AUTODJ_RTDB_URL = "https://site-radar-fm-default-rtdb.firebaseio.com";
+const R2_SIGN_ENDPOINT = "/api/upload-r2";
+const ADMIN_UPLOAD_TOKEN = "";
+
 let autodjAudioPicker = null;
 let autodjListenersAttached = false;
 
@@ -68,6 +71,8 @@ const adminState = {
   autodjTracks: [],
   autodjJingles: [],
   autodjNowPlaying: null,
+  autodjQueue: [],
+  autodjListeners: [],
   autodjUploadTarget: null
 };
 
@@ -82,6 +87,134 @@ function escapeAttr(val) {
 
 function escapeHtml(val) {
   return escapeAttr(val);
+}
+
+function getAutodjTrackTitle(track) {
+  return String(track?.titulo || track?.title || track?.nome || track?.id || "Sem título").trim();
+}
+
+function getAutodjTrackArtist(track) {
+  return String(track?.artista || track?.artist || "Radar FM").trim();
+}
+
+function getAutodjTrackCategory(track) {
+  return String(track?.categoria || track?.genre || "hits").trim();
+}
+
+function getAutodjTrackDuration(track) {
+  return Number(track?.duracao ?? track?.duration ?? 180) || 180;
+}
+
+function slugAutodjId(raw) {
+  return String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 80);
+}
+
+function setAutodjProgress(visible, label = "", pct = 0) {
+  const wrap = document.getElementById("uploadProgressWrap");
+  const bar = document.getElementById("uploadProgressBar");
+  const pctEl = document.getElementById("uploadPercentText");
+  const statusEl = document.getElementById("uploadStatusText");
+  if (!wrap) return;
+  wrap.classList.toggle("active", Boolean(visible));
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (bar) bar.style.width = `${clamped}%`;
+  if (pctEl) pctEl.textContent = `${clamped}%`;
+  if (statusEl && label) statusEl.textContent = label;
+}
+
+function syncAutodjWorkspaceVisibility() {
+  const isAutodj = adminState.tab === "autodj";
+  const kpi = document.getElementById("autodjKpiGrid");
+  const summary = document.getElementById("listaOuvintesResumo");
+  const workspace = document.getElementById("autodjWorkspace");
+
+  if (kpi) kpi.style.display = isAutodj ? "grid" : "none";
+  if (summary) summary.style.display = isAutodj ? "block" : "none";
+  if (workspace) workspace.style.display = isAutodj ? "grid" : "none";
+}
+
+function updateAutodjWorkspaceDom() {
+  const totalEl = document.getElementById("metricTotalMusicas");
+  const listenersEl = document.getElementById("metricOuvintes");
+  const nowEl = document.getElementById("metricNoAr");
+  const queueEl = document.getElementById("metricFila");
+  const summaryEl = document.getElementById("listaOuvintesResumo");
+  const tbody = document.getElementById("tabelaMusicasBody");
+  const jinglesTbody = document.getElementById("tabelaVinhetasBody");
+
+  if (totalEl) totalEl.textContent = String(adminState.autodjTracks.length);
+  if (listenersEl) listenersEl.textContent = String(adminState.autodjListeners.length);
+  if (queueEl) queueEl.textContent = String(adminState.autodjQueue.length);
+
+  const np = adminState.autodjNowPlaying;
+  if (nowEl) {
+    const npTitle = np ? getAutodjTrackTitle(np) : "";
+    const npArtist = np ? getAutodjTrackArtist(np) : "";
+    nowEl.textContent = npTitle ? `${npArtist} - ${npTitle}` : "Offline";
+  }
+
+  if (summaryEl) {
+    if (!adminState.autodjListeners.length) {
+      summaryEl.textContent = "Nenhum ouvinte conectado no AutoDJ no momento.";
+    } else {
+      const detalhes = adminState.autodjListeners.slice(0, 8).map((l, idx) => {
+        const local = [l.cidade || l.city, l.estado || l.region || l.pais || l.country].filter(Boolean).join(", ");
+        const info = local || l.dispositivo || l.deviceType || l.os || "Online";
+        return `#${idx + 1} ${info}`;
+      });
+      summaryEl.textContent = `Ouvintes ao vivo: ${detalhes.join(" · ")}`;
+    }
+  }
+
+  if (tbody) {
+    if (!adminState.autodjTracks.length) {
+      tbody.innerHTML = `<tr><td colspan="3" style="color:var(--muted)">Nenhuma música na biblioteca.</td></tr>`;
+    } else {
+      const sorted = adminState.autodjTracks
+        .slice()
+        .sort((a, b) => getAutodjTrackTitle(a).localeCompare(getAutodjTrackTitle(b), "pt-BR"));
+
+      tbody.innerHTML = sorted.map(t => {
+        const title = getAutodjTrackTitle(t);
+        const artist = getAutodjTrackArtist(t);
+        const cat = getAutodjTrackCategory(t);
+        const dur = getAutodjTrackDuration(t);
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(title)}</strong><br>
+              <small style="color:var(--muted)">${escapeHtml(artist)} · ${dur}s</small>
+            </td>
+            <td><span class="badge-pill">${escapeHtml(cat)}</span></td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn-secondary" onclick="pushTrackToLive('${escapeAttr(t.id)}')">No Ar</button>
+              <button type="button" class="btn-danger" onclick="deleteAutodjNode('autodj/biblioteca/${escapeAttr(t.id)}')">X</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+  }
+
+  if (jinglesTbody) {
+    if (!adminState.autodjJingles.length) {
+      jinglesTbody.innerHTML = `<tr><td colspan="3" style="color:var(--muted)">Sem vinhetas.</td></tr>`;
+    } else {
+      jinglesTbody.innerHTML = adminState.autodjJingles.map(j => `
+        <tr>
+          <td><strong>${escapeHtml(getAutodjTrackTitle(j))}</strong></td>
+          <td><span class="badge-pill">${escapeHtml(j.tipo || "geral")}</span></td>
+          <td><button type="button" class="btn-danger" onclick="deleteAutodjNode('autodj/vinhetas/${escapeAttr(j.id)}')">X</button></td>
+        </tr>
+      `).join("");
+    }
+  }
 }
 
 function isValidYoutubeUrl(rawUrl) {
@@ -762,9 +895,6 @@ function getAudienceMetricsSummary() {
   return { avgSeconds, topOs, topCountries };
 }
 
-/* =========================================================
-   AUTODJ & PROGRAMAÇÃO (Realtime Database)
-   ========================================================= */
 function getActiveScheduleBlock(blocks, now = new Date()) {
   const mins = now.getHours() * 60 + now.getMinutes();
   const dayKeys = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
@@ -785,6 +915,96 @@ function getActiveScheduleBlock(blocks, now = new Date()) {
   }) || null;
 }
 
+async function uploadFileToR2WithProgress(file, folder, targetInputId, kind = "track") {
+  const endpoint = String(adminState.autodjConfig?.uploadEndpoint || "").trim() || R2_SIGN_ENDPOINT;
+  const cleanFolder = String(folder || "hits").trim().toLowerCase() || "hits";
+
+  try {
+    setAutodjProgress(true, `Solicitando envio de ${file.name}...`, 2);
+    const signRes = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(ADMIN_UPLOAD_TOKEN ? { "x-admin-token": ADMIN_UPLOAD_TOKEN } : {})
+      },
+      body: JSON.stringify({
+        filename: file.name,
+        folder: cleanFolder,
+        contentType: file.type || "audio/mpeg"
+      })
+    });
+
+    if (!signRes.ok) throw new Error("Falha ao assinar URL R2");
+    const signed = await signRes.json();
+
+    if (signed?.uploadUrl) {
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", signed.uploadUrl);
+        xhr.setRequestHeader("Content-Type", file.type || "audio/mpeg");
+
+        xhr.upload.onprogress = ev => {
+          if (!ev.lengthComputable) return;
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          setAutodjProgress(true, `Enviando ${file.name} para o R2...`, pct);
+        };
+
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(xhr.statusText)));
+        xhr.onerror = () => reject(new Error("Erro de rede no upload R2"));
+        xhr.send(file);
+      });
+
+      const finalUrl = signed.publicUrl || signed.url;
+      const inputEl = document.getElementById(targetInputId);
+      if (inputEl && finalUrl) inputEl.value = finalUrl;
+
+      if (kind === "track") {
+        const stem = file.name.replace(/\.mp3$/i, "");
+        const [artistPart, titlePart] = stem.includes(" - ") ? stem.split(" - ", 2) : ["Radar FM", stem];
+        const trackId = slugAutodjId(stem) || `track_${Date.now()}`;
+        const durEl = document.getElementById("musicaDuracao");
+        const titleEl = document.getElementById("musicaTitulo");
+        if (titleEl && !titleEl.value.trim()) titleEl.value = `${artistPart.trim()} - ${titlePart.trim()}`;
+
+        await getAutodjDb().ref(`autodj/biblioteca/${trackId}`).set({
+          artist: artistPart.trim(),
+          title: titlePart.trim(),
+          artista: artistPart.trim(),
+          titulo: titlePart.trim(),
+          genre: cleanFolder,
+          categoria: cleanFolder,
+          duration: Number(durEl?.value) || 180,
+          duracao: Number(durEl?.value) || 180,
+          url: finalUrl,
+          r2Key: signed.key || `${cleanFolder}/${file.name}`,
+          source: "r2-upload",
+          active: true
+        });
+      }
+
+      setAutodjProgress(true, `Concluído: ${file.name}`, 100);
+      notify("Áudio enviado para o R2 e salvo na biblioteca.");
+      return;
+    }
+
+    if (signed?.url || signed?.publicUrl) {
+      const inputEl = document.getElementById(targetInputId);
+      if (inputEl) inputEl.value = signed.url || signed.publicUrl;
+      setAutodjProgress(true, `Concluído: ${file.name}`, 100);
+      notify("Áudio enviado e URL pública preenchida.");
+      return;
+    }
+
+    throw new Error("Resposta inválida");
+  } catch (_) {
+    const blobUrl = URL.createObjectURL(file);
+    const inputEl = document.getElementById(targetInputId);
+    if (inputEl) inputEl.value = blobUrl;
+    setAutodjProgress(true, `Prévia local: ${file.name}`, 100);
+    notify("Prévia local (blob:) gerada. Verifique /api/upload-r2 na Vercel.");
+  }
+}
+
 function triggerAutodjAudioUpload(kind, targetInputId) {
   adminState.autodjUploadTarget = { kind, targetInputId };
   if (!autodjAudioPicker) {
@@ -800,33 +1020,103 @@ function triggerAutodjAudioUpload(kind, targetInputId) {
       e.target.value = "";
       if (!file || !ctx) return;
 
-      const endpoint = String(adminState.autodjConfig?.uploadEndpoint || "").trim();
-      if (endpoint) {
-        try {
-          notify("Enviando áudio para o bucket...");
-          const fd = new FormData();
-          fd.append("file", file);
-          fd.append("folder", ctx.kind === "jingle" ? "vinhetas" : "musicas");
-          const res = await fetch(endpoint, { method: "POST", body: fd });
-          const data = await res.json();
-          const url = data?.url || data?.publicUrl;
-          if (!res.ok || !url) throw new Error("Resposta sem URL pública");
-          const inputEl = document.getElementById(ctx.targetInputId);
-          if (inputEl) inputEl.value = url;
-          notify("Áudio enviado e URL pública preenchida.");
-          return;
-        } catch (_) {
-          notify("Falha no upload remoto; gerando prévia local temporária.");
-        }
-      }
+      const folder = ctx.kind === "jingle"
+        ? "vinhetas"
+        : (document.getElementById("musicaCategoria")?.value || "hits").trim().toLowerCase();
 
-      const blobUrl = URL.createObjectURL(file);
-      const inputEl = document.getElementById(ctx.targetInputId);
-      if (inputEl) inputEl.value = blobUrl;
-      notify("Prévia local (blob:) gerada. Para outros ouvintes, configure um endpoint R2.");
+      await uploadFileToR2WithProgress(file, folder, ctx.targetInputId, ctx.kind);
     });
   }
   autodjAudioPicker.click();
+}
+
+function bindAutodjWorkspaceForms() {
+  const formMusica = document.getElementById("formMusica");
+  if (formMusica && !formMusica.dataset.bound) {
+    formMusica.dataset.bound = "1";
+    formMusica.addEventListener("submit", async e => {
+      e.preventDefault();
+      const rawTitle = (document.getElementById("musicaTitulo")?.value || "").trim();
+      const folder = (document.getElementById("musicaCategoria")?.value || "hits").trim().toLowerCase() || "hits";
+      const dur = Math.max(10, Number(document.getElementById("musicaDuracao")?.value || 180));
+      const url = (document.getElementById("musicaUrl")?.value || "").trim();
+      if (!rawTitle || !url) return;
+
+      const [artistPart, titlePart] = rawTitle.includes(" - ") ? rawTitle.split(" - ", 2) : ["Radar FM", rawTitle];
+      const trackId = slugAutodjId(rawTitle) || `track_${Date.now()}`;
+
+      await getAutodjDb().ref(`autodj/biblioteca/${trackId}`).set({
+        artist: artistPart.trim(),
+        title: titlePart.trim(),
+        artista: artistPart.trim(),
+        titulo: titlePart.trim(),
+        genre: folder,
+        categoria: folder,
+        duration: dur,
+        duracao: dur,
+        url,
+        source: "admin",
+        active: true
+      });
+      formMusica.reset();
+      const catEl = document.getElementById("musicaCategoria");
+      const durEl = document.getElementById("musicaDuracao");
+      if (catEl) catEl.value = "hits";
+      if (durEl) durEl.value = "180";
+      notify("Música salva na biblioteca.");
+    });
+  }
+
+  const btnEnviarAudio = document.getElementById("btnEnviarAudio");
+  const inputAudioFile = document.getElementById("inputAudioFile");
+  if (btnEnviarAudio && inputAudioFile && !btnEnviarAudio.dataset.bound) {
+    btnEnviarAudio.dataset.bound = "1";
+    btnEnviarAudio.addEventListener("click", () => inputAudioFile.click());
+    inputAudioFile.addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      const folder = (document.getElementById("musicaCategoria")?.value || "hits").trim().toLowerCase() || "hits";
+      await uploadFileToR2WithProgress(file, folder, "musicaUrl", "track");
+    });
+  }
+
+  const formVinheta = document.getElementById("formVinheta");
+  if (formVinheta && !formVinheta.dataset.bound) {
+    formVinheta.dataset.bound = "1";
+    formVinheta.addEventListener("submit", async e => {
+      e.preventDefault();
+      const tipo = document.getElementById("vinhetaTipo")?.value || "intervalo";
+      const intervalo = Math.max(1, Number(document.getElementById("vinhetaIntervalo")?.value || 7));
+      const nome = (document.getElementById("vinhetaNome")?.value || "").trim() || "Vinheta Radar FM";
+      const url = (document.getElementById("vinhetaUrl")?.value || "").trim();
+      if (!url) return;
+
+      await getAutodjDb().ref("autodj/vinhetas").push({
+        titulo: nome,
+        title: nome,
+        tipo,
+        intervalo,
+        duracao: intervalo,
+        url
+      });
+      formVinheta.reset();
+      notify("Vinheta salva no AutoDJ.");
+    });
+  }
+
+  const btnEnviarVinheta = document.getElementById("btnEnviarVinheta");
+  const inputVinhetaFile = document.getElementById("inputVinhetaFile");
+  if (btnEnviarVinheta && inputVinhetaFile && !btnEnviarVinheta.dataset.bound) {
+    btnEnviarVinheta.dataset.bound = "1";
+    btnEnviarVinheta.addEventListener("click", () => inputVinhetaFile.click());
+    inputVinhetaFile.addEventListener("change", async e => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      await uploadFileToR2WithProgress(file, "vinhetas", "vinhetaUrl", "jingle");
+    });
+  }
 }
 
 function attachAutodjListeners() {
@@ -848,18 +1138,30 @@ function attachAutodjListeners() {
   rdb.ref("autodj/biblioteca").on("value", snap => {
     const val = snap.val() || {};
     adminState.autodjTracks = Object.entries(val).map(([id, item]) => ({ id, ...item }));
-    if (adminState.tab === "autodj") renderActiveTab();
+    updateAutodjWorkspaceDom();
   });
 
   rdb.ref("autodj/vinhetas").on("value", snap => {
     const val = snap.val() || {};
     adminState.autodjJingles = Object.entries(val).map(([id, item]) => ({ id, ...item }));
-    if (adminState.tab === "autodj") renderActiveTab();
+    updateAutodjWorkspaceDom();
+  });
+
+  rdb.ref("autodj/fila_pedidos").on("value", snap => {
+    const val = snap.val() || {};
+    adminState.autodjQueue = Object.entries(val).map(([id, item]) => ({ id, ...item }));
+    updateAutodjWorkspaceDom();
+  });
+
+  rdb.ref("autodj/ouvintes").on("value", snap => {
+    const val = snap.val() || {};
+    adminState.autodjListeners = Object.entries(val).map(([id, item]) => ({ id, ...item }));
+    updateAutodjWorkspaceDom();
   });
 
   rdb.ref("autodj/estado_atual").on("value", snap => {
     adminState.autodjNowPlaying = snap.val() || null;
-    if (adminState.tab === "autodj") renderActiveTab();
+    updateAutodjWorkspaceDom();
   });
 }
 
@@ -898,22 +1200,35 @@ async function deleteAutodjNode(path) {
 
 async function addAutodjTrack(e) {
   e.preventDefault();
-  const payload = {
-    titulo: document.getElementById("adj_trk_title").value.trim(),
-    artista: document.getElementById("adj_trk_artist").value.trim(),
-    categoria: document.getElementById("adj_trk_cat").value.trim().toLowerCase() || "hits",
-    duracao: Math.max(10, Number(document.getElementById("adj_trk_dur").value || 180)),
-    url: document.getElementById("adj_trk_url").value.trim()
-  };
-  await getAutodjDb().ref("autodj/biblioteca").push(payload);
+  const titulo = document.getElementById("adj_trk_title").value.trim();
+  const artista = document.getElementById("adj_trk_artist").value.trim();
+  const categoria = document.getElementById("adj_trk_cat").value.trim().toLowerCase() || "hits";
+  const duracao = Math.max(10, Number(document.getElementById("adj_trk_dur").value || 180));
+  const url = document.getElementById("adj_trk_url").value.trim();
+  const trackId = slugAutodjId(`${artista} - ${titulo}`) || `track_${Date.now()}`;
+
+  await getAutodjDb().ref(`autodj/biblioteca/${trackId}`).set({
+    titulo,
+    artista,
+    title: titulo,
+    artist: artista,
+    categoria,
+    genre: categoria,
+    duracao,
+    duration: duracao,
+    url,
+    active: true
+  });
   e.target.reset();
   notify("Música adicionada à biblioteca.");
 }
 
 async function addAutodjJingle(e) {
   e.preventDefault();
+  const titulo = document.getElementById("adj_jgl_title").value.trim();
   const payload = {
-    titulo: document.getElementById("adj_jgl_title").value.trim(),
+    titulo,
+    title: titulo,
     tipo: document.getElementById("adj_jgl_type").value,
     duracao: Math.max(2, Number(document.getElementById("adj_jgl_dur").value || 7)),
     url: document.getElementById("adj_jgl_url").value.trim()
@@ -926,18 +1241,28 @@ async function addAutodjJingle(e) {
 async function pushTrackToLive(trackId) {
   const track = adminState.autodjTracks.find(t => t.id === trackId);
   if (!track) return;
+  const titulo = getAutodjTrackTitle(track);
+  const artista = getAutodjTrackArtist(track);
+  const duracao = getAutodjTrackDuration(track);
+
   await getAutodjDb().ref("autodj/estado_atual").set({
     tipo: "musica",
     id: track.id,
-    titulo: track.titulo,
-    artista: track.artista,
+    trackId: track.id,
+    titulo,
+    artista,
+    title: titulo,
+    artist: artista,
     url: track.url,
-    duracao: Number(track.duracao || 180),
+    duracao,
+    duration: duracao,
     iniciadoEm: Date.now(),
+    startedAt: Date.now(),
+    active: true,
     pedidoPor: null,
     musicasDesdeUltimaVinheta: Number(adminState.autodjNowPlaying?.musicasDesdeUltimaVinheta || 0) + 1
   });
-  notify(`"${track.titulo}" enviada para o ar sincronizado.`);
+  notify(`"${titulo}" enviada para o ar sincronizado.`);
 }
 
 function openCollectionModal(col, item = null) {
@@ -1560,6 +1885,84 @@ function renderActiveTab() {
   if (!container) return;
   const tab = adminState.tab;
   const nowMs = Date.now();
+  syncAutodjWorkspaceVisibility();
+
+  if (tab === "autodj") {
+    attachAutodjListeners();
+    bindAutodjWorkspaceForms();
+    updateAutodjWorkspaceDom();
+
+    const activeBlock = getActiveScheduleBlock(adminState.autodjBlocks);
+    const cfg = adminState.autodjConfig || {};
+    let extraCard = container.querySelector("#autodjExtraScheduleCard");
+    if (!extraCard) {
+      extraCard = document.createElement("div");
+      extraCard.id = "autodjExtraScheduleCard";
+      container.appendChild(extraCard);
+    }
+
+    extraCard.innerHTML = `
+      <div class="panel-card">
+        <div class="panel-header"><h2>Regras do AutoDJ &amp; Endpoint de Upload (R2)</h2></div>
+        <form onsubmit="saveAutodjConfig(event)">
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label>Vinheta a cada N músicas</label>
+              <input type="number" min="1" max="20" class="field-input" id="adj_jingleEvery" value="${escapeAttr(cfg.vinheta_a_cada_n_musicas ?? 2)}">
+            </div>
+            <div class="field-group">
+              <label>Endpoint de Upload MP3 (opcional — rota Vercel / Worker R2)</label>
+              <input type="text" class="field-input" id="adj_uploadEndpoint" value="${escapeAttr(cfg.uploadEndpoint || "")}" placeholder="/api/upload-r2">
+            </div>
+          </div>
+          <div class="field-group" style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="adj_jingleRequest" ${cfg.usar_vinheta_antes_do_pedido !== false ? "checked" : ""}>
+            <label for="adj_jingleRequest" style="margin:0">Disparar vinheta antes de música pedida</label>
+          </div>
+          <button type="submit" class="btn-primary">Salvar Regras do AutoDJ</button>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2>Grade Pré-Programada (Início / Fim / Dias)</h2>
+          <span class="badge-pill">${escapeHtml(activeBlock ? `Ativo: ${activeBlock.title}` : "Sem bloco ativo")}</span>
+        </div>
+        <form onsubmit="addAutodjBlock(event)" style="margin-bottom:18px">
+          <div class="form-grid-2">
+            <div class="field-group"><label>Nome do Bloco</label><input class="field-input" id="adj_blk_title" required placeholder="Ex.: Manhã Hits 87.9"></div>
+            <div class="field-group"><label>Categoria / Estilo</label><input class="field-input" id="adj_blk_cat" value="hits" placeholder="hits, sertanejo, pop..."></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field-group"><label>Início (HH:MM)</label><input type="time" class="field-input" id="adj_blk_start" value="08:00" required></div>
+            <div class="field-group"><label>Fim (HH:MM)</label><input type="time" class="field-input" id="adj_blk_end" value="12:00" required></div>
+          </div>
+          <div class="field-group" style="display:flex;gap:12px;flex-wrap:wrap">
+            ${WEEKDAYS_META.map(w => `<label style="display:inline-flex;align-items:center;gap:4px;font-size:0.82rem"><input type="checkbox" class="adj-day" value="${w.key}" checked> ${w.label}</label>`).join("")}
+          </div>
+          <button type="submit" class="btn-primary">+ Adicionar Bloco</button>
+        </form>
+        <table class="data-table">
+          <thead><tr><th>Horário</th><th>Bloco</th><th>Categoria</th><th>Dias</th><th>Ação</th></tr></thead>
+          <tbody>
+            ${adminState.autodjBlocks.length ? adminState.autodjBlocks.map(b => `
+              <tr>
+                <td><strong>${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</strong></td>
+                <td>${escapeHtml(b.title)}</td>
+                <td><span class="badge-pill">${escapeHtml(b.category || "hits")}</span></td>
+                <td>${escapeHtml(formatWeekdaysLabel(b.daysOfWeek))}</td>
+                <td><button type="button" class="btn-danger" onclick="deleteAutodjNode('autodj/grade_blocos/${escapeAttr(b.id)}')">Excluir</button></td>
+              </tr>
+            `).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum bloco cadastrado.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  const extraCard = container.querySelector("#autodjExtraScheduleCard");
+  if (extraCard) extraCard.remove();
 
   if (tab === "overview") {
     const todayKey = getBrasiliaDateKey();
@@ -1947,149 +2350,6 @@ function renderActiveTab() {
             }).join("") : `<tr><td colspan="7" style="color:var(--muted)">Nenhum programa encontrado neste filtro.</td></tr>`}
           </tbody>
         </table>
-      </div>
-    `;
-  }
-
-  if (tab === "autodj") {
-    attachAutodjListeners();
-    const activeBlock = getActiveScheduleBlock(adminState.autodjBlocks);
-    const nowPlay = adminState.autodjNowPlaying;
-    const cfg = adminState.autodjConfig || {};
-
-    container.innerHTML = `
-      <div class="kpi-grid">
-        <div class="kpi-card"><span>No Ar Agora</span><strong style="font-size:1.1rem">${escapeHtml(nowPlay?.titulo || "Aguardando")}</strong></div>
-        <div class="kpi-card"><span>Bloco Ativo</span><strong style="font-size:1.1rem">${escapeHtml(activeBlock ? `${activeBlock.title} (${activeBlock.startTime}–${activeBlock.endTime})` : "Sem bloco")}</strong></div>
-        <div class="kpi-card"><span>Músicas na Biblioteca</span><strong>${adminState.autodjTracks.length}</strong></div>
-        <div class="kpi-card"><span>Vinhetas Cadastradas</span><strong>${adminState.autodjJingles.length}</strong></div>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-header"><h2>Regras do AutoDJ &amp; Endpoint de Upload (R2)</h2></div>
-        <form onsubmit="saveAutodjConfig(event)">
-          <div class="form-grid-2">
-            <div class="field-group">
-              <label>Vinheta a cada N músicas</label>
-              <input type="number" min="1" max="20" class="field-input" id="adj_jingleEvery" value="${escapeAttr(cfg.vinheta_a_cada_n_musicas ?? 2)}">
-            </div>
-            <div class="field-group">
-              <label>Endpoint de Upload MP3 (opcional — Cloudflare Worker/R2)</label>
-              <input type="url" class="field-input" id="adj_uploadEndpoint" value="${escapeAttr(cfg.uploadEndpoint || "")}" placeholder="https://seu-worker.workers.dev/upload">
-            </div>
-          </div>
-          <div class="field-group" style="display:flex;align-items:center;gap:8px">
-            <input type="checkbox" id="adj_jingleRequest" ${cfg.usar_vinheta_antes_do_pedido !== false ? "checked" : ""}>
-            <label for="adj_jingleRequest" style="margin:0">Disparar vinheta antes de música pedida</label>
-          </div>
-          <button type="submit" class="btn-primary">Salvar Regras do AutoDJ</button>
-        </form>
-      </div>
-
-      <div class="panel-card">
-        <div class="panel-header"><h2>Grade Pré-Programada (Início / Fim / Dias)</h2></div>
-        <form onsubmit="addAutodjBlock(event)" style="margin-bottom:18px">
-          <div class="form-grid-2">
-            <div class="field-group"><label>Nome do Bloco</label><input class="field-input" id="adj_blk_title" required placeholder="Ex.: Manhã Hits 87.9"></div>
-            <div class="field-group"><label>Categoria / Estilo</label><input class="field-input" id="adj_blk_cat" value="hits" placeholder="hits, sertanejo, pop..."></div>
-          </div>
-          <div class="form-grid-2">
-            <div class="field-group"><label>Início (HH:MM)</label><input type="time" class="field-input" id="adj_blk_start" value="08:00" required></div>
-            <div class="field-group"><label>Fim (HH:MM)</label><input type="time" class="field-input" id="adj_blk_end" value="12:00" required></div>
-          </div>
-          <div class="field-group" style="display:flex;gap:12px;flex-wrap:wrap">
-            ${WEEKDAYS_META.map(w => `<label style="display:inline-flex;align-items:center;gap:4px;font-size:0.82rem"><input type="checkbox" class="adj-day" value="${w.key}" checked> ${w.label}</label>`).join("")}
-          </div>
-          <button type="submit" class="btn-primary">+ Adicionar Bloco</button>
-        </form>
-        <table class="data-table">
-          <thead><tr><th>Horário</th><th>Bloco</th><th>Categoria</th><th>Dias</th><th>Ação</th></tr></thead>
-          <tbody>
-            ${adminState.autodjBlocks.length ? adminState.autodjBlocks.map(b => `
-              <tr>
-                <td><strong>${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</strong></td>
-                <td>${escapeHtml(b.title)}</td>
-                <td><span class="badge-pill">${escapeHtml(b.category || "hits")}</span></td>
-                <td>${escapeHtml(formatWeekdaysLabel(b.daysOfWeek))}</td>
-                <td><button class="btn-danger" onclick="deleteAutodjNode('autodj/grade_blocos/${escapeAttr(b.id)}')">Excluir</button></td>
-              </tr>
-            `).join("") : `<tr><td colspan="5" style="color:var(--muted)">Nenhum bloco cadastrado.</td></tr>`}
-          </tbody>
-        </table>
-      </div>
-
-      <div class="form-grid-2">
-        <div class="panel-card">
-          <div class="panel-header"><h2>Biblioteca de Músicas (MP3)</h2></div>
-          <form onsubmit="addAutodjTrack(event)" style="margin-bottom:14px">
-            <div class="field-group"><label>Título</label><input class="field-input" id="adj_trk_title" required></div>
-            <div class="field-group"><label>Artista</label><input class="field-input" id="adj_trk_artist" required></div>
-            <div class="form-grid-2">
-              <div class="field-group"><label>Categoria</label><input class="field-input" id="adj_trk_cat" value="hits"></div>
-              <div class="field-group"><label>Duração (seg)</label><input type="number" class="field-input" id="adj_trk_dur" value="180"></div>
-            </div>
-            <div class="field-group">
-              <label>URL MP3 ou Arquivo de Áudio</label>
-              <div class="upload-row">
-                <input class="field-input" id="adj_trk_url" required placeholder="https://...mp3">
-                <button type="button" class="btn-secondary" onclick="triggerAutodjAudioUpload('track','adj_trk_url')">Enviar Áudio</button>
-              </div>
-            </div>
-            <button type="submit" class="btn-primary">Salvar Música</button>
-          </form>
-          <table class="data-table">
-            <thead><tr><th>Música</th><th>Cat.</th><th>Ações</th></tr></thead>
-            <tbody>
-              ${adminState.autodjTracks.map(t => `
-                <tr>
-                  <td><strong>${escapeHtml(t.titulo)}</strong><br><small style="color:var(--muted)">${escapeHtml(t.artista)}</small></td>
-                  <td><span class="badge-pill">${escapeHtml(t.categoria || "hits")}</span></td>
-                  <td style="white-space:nowrap">
-                    <button class="btn-secondary" onclick="pushTrackToLive('${escapeAttr(t.id)}')">No Ar</button>
-                    <button class="btn-danger" onclick="deleteAutodjNode('autodj/biblioteca/${escapeAttr(t.id)}')">X</button>
-                  </td>
-                </tr>
-              `).join("") || `<tr><td colspan="3" style="color:var(--muted)">Sem músicas.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="panel-card">
-          <div class="panel-header"><h2>Vinhetas da Rádio</h2></div>
-          <form onsubmit="addAutodjJingle(event)" style="margin-bottom:14px">
-            <div class="field-group"><label>Título da Vinheta</label><input class="field-input" id="adj_jgl_title" required></div>
-            <div class="form-grid-2">
-              <div class="field-group">
-                <label>Tipo</label>
-                <select class="field-input" id="adj_jgl_type">
-                  <option value="geral">Geral (intervalo)</option>
-                  <option value="pedido">Pedido do ouvinte</option>
-                </select>
-              </div>
-              <div class="field-group"><label>Duração (seg)</label><input type="number" class="field-input" id="adj_jgl_dur" value="7"></div>
-            </div>
-            <div class="field-group">
-              <label>URL MP3 ou Arquivo de Vinheta</label>
-              <div class="upload-row">
-                <input class="field-input" id="adj_jgl_url" required placeholder="https://...mp3">
-                <button type="button" class="btn-secondary" onclick="triggerAutodjAudioUpload('jingle','adj_jgl_url')">Enviar Áudio</button>
-              </div>
-            </div>
-            <button type="submit" class="btn-primary">Salvar Vinheta</button>
-          </form>
-          <table class="data-table">
-            <thead><tr><th>Vinheta</th><th>Tipo</th><th>Ação</th></tr></thead>
-            <tbody>
-              ${adminState.autodjJingles.map(j => `
-                <tr>
-                  <td><strong>${escapeHtml(j.titulo)}</strong></td>
-                  <td><span class="badge-pill">${escapeHtml(j.tipo || "geral")}</span></td>
-                  <td><button class="btn-danger" onclick="deleteAutodjNode('autodj/vinhetas/${escapeAttr(j.id)}')">X</button></td>
-                </tr>
-              `).join("") || `<tr><td colspan="3" style="color:var(--muted)">Sem vinhetas.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
       </div>
     `;
   }
