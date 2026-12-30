@@ -221,6 +221,21 @@
     .badge-dislike { background: #fee2e2; color: #b91c1c; }
 
     .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .url-upload-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .listeners-summary {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+    .progress-wrap { display: none; margin: 10px 0 14px; }
+    .progress-wrap.active { display: block; }
+    .progress-head { display: flex; justify-content: space-between; font-size: 0.78rem; color: #334155; margin-bottom: 5px; font-weight: 600; }
+    .progress-track { height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; width: 0%; background: var(--primary); transition: width 0.15s ease; }
 
     .admin-modal-bg {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 1000;
@@ -306,7 +321,149 @@
         </div>
       </div>
 
-      <div class="cms-content" id="cmsContent"></div>
+      <div class="cms-content" id="cmsContent">
+        <div class="kpi-grid" id="autodjKpiGrid" data-autodj-section="true">
+          <div class="kpi-card">
+            <span>Músicas no R2</span>
+            <strong id="metricTotalMusicas">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Ouvintes Online</span>
+            <strong id="metricOuvintes">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span>No Ar Agora</span>
+            <strong id="metricNoAr">—</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Na Fila</span>
+            <strong id="metricFila">0</strong>
+          </div>
+        </div>
+
+        <div id="listaOuvintesResumo" class="listeners-summary">
+          Aguardando dados de ouvintes em tempo real...
+        </div>
+
+        <div class="form-grid-2" id="autodjWorkspace" data-autodj-section="true">
+          <section class="panel-card">
+            <div class="panel-header">
+              <h2>Biblioteca de Músicas</h2>
+              <a href="autodj-teste.html" target="_blank" rel="noopener" class="btn-secondary">Abrir Player</a>
+            </div>
+
+            <form id="formMusica">
+              <div class="field-group">
+                <label for="musicaTitulo">Artista - Título</label>
+                <input type="text" class="field-input" id="musicaTitulo" placeholder="Ex: Henrique e Juliano - Flor e o Beija-Flor" required>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="musicaCategoria">Categoria</label>
+                  <input type="text" class="field-input" id="musicaCategoria" value="hits">
+                </div>
+                <div class="field-group">
+                  <label for="musicaDuracao">Duração (seg)</label>
+                  <input type="number" class="field-input" id="musicaDuracao" value="180" min="1">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="musicaUrl">URL MP3 ou Arquivo de Áudio</label>
+                <div class="url-upload-row">
+                  <input type="url" class="field-input" id="musicaUrl" placeholder="https://...mp3" required>
+                  <button type="button" class="btn-secondary" id="btnEnviarAudio">Enviar Áudio</button>
+                </div>
+              </div>
+
+              <input type="file" id="inputAudioFile" accept="audio/mpeg,audio/mp3" hidden>
+
+              <div id="uploadProgressWrap" class="progress-wrap">
+                <div class="progress-head">
+                  <span id="uploadStatusText">Enviando...</span>
+                  <span id="uploadPercentText">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div id="uploadProgressBar" class="progress-bar"></div>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary" id="btnSalvarMusica">Salvar Música</button>
+            </form>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Música</th>
+                  <th>Cat.</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaMusicasBody">
+                <tr>
+                  <td colspan="3">Carregando músicas...</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="panel-card">
+            <div class="panel-header">
+              <h2>Vinhetas</h2>
+            </div>
+
+            <form id="formVinheta">
+              <div class="form-grid-2">
+                <div class="field-group">
+                  <label for="vinhetaTipo">Tipo</label>
+                  <select class="field-input" id="vinhetaTipo">
+                    <option value="intervalo">Geral (intervalo)</option>
+                    <option value="abertura">Abertura</option>
+                    <option value="hora">Hora Certa</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="vinhetaIntervalo">A cada (músicas)</label>
+                  <input type="number" class="field-input" id="vinhetaIntervalo" value="7" min="1">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="vinhetaNome">Nome da Vinheta</label>
+                <input type="text" class="field-input" id="vinhetaNome" placeholder="Ex: Vinheta Radar FM 87.9">
+              </div>
+
+              <div class="field-group">
+                <label for="vinhetaUrl">URL MP3 ou Arquivo de Vinheta</label>
+                <div class="url-upload-row">
+                  <input type="url" class="field-input" id="vinhetaUrl" placeholder="https://...mp3" required>
+                  <button type="button" class="btn-secondary" id="btnEnviarVinheta">Enviar Áudio</button>
+                </div>
+              </div>
+
+              <input type="file" id="inputVinhetaFile" accept="audio/mpeg,audio/mp3" hidden>
+
+              <button type="submit" class="btn-primary" id="btnSalvarVinheta">Salvar Vinheta</button>
+            </form>
+
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Vinheta</th>
+                  <th>Tipo</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaVinhetasBody">
+                <tr>
+                  <td colspan="3">Sem vinhetas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </div>
     </main>
   </div>
 
