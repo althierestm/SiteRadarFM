@@ -3,7 +3,7 @@ const db = firebase.firestore();
 
 const AUTODJ_RTDB_URL = "https://site-radar-fm-default-rtdb.firebaseio.com";
 const R2_SIGN_ENDPOINT = "/api/upload-r2";
-const ADMIN_UPLOAD_TOKEN = "";
+const ADMIN_UPLOAD_TOKEN = "RadarFM@2026"; 
 
 let autodjAudioPicker = null;
 let autodjListenersAttached = false;
@@ -16,6 +16,17 @@ function getAutodjDb() {
   } catch (_) {
     return firebase.database();
   }
+}
+
+function getUploadHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const cfgToken = String(adminState.autodjConfig?.uploadToken || "").trim();
+  const token = cfgToken || String(ADMIN_UPLOAD_TOKEN || "").trim();
+  if (token) {
+    headers["x-admin-token"] = token;
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
 }
 
 let presenceTimerId = null;
@@ -68,7 +79,7 @@ const adminState = {
   onlineCount: 0,
   uploadTargetInputId: null,
   isUploadingImage: false,
-  autodjConfig: { vinheta_a_cada_n_musicas: 2, usar_vinheta_antes_do_pedido: true, uploadEndpoint: "" },
+  autodjConfig: { vinheta_a_cada_n_musicas: 2, usar_vinheta_antes_do_pedido: true, uploadEndpoint: "", uploadToken: "" },
   autodjBlocks: [],
   autodjTracks: [],
   autodjJingles: [],
@@ -214,10 +225,7 @@ async function uploadBatchTracksToR2(fileList) {
 
       const signRes = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(ADMIN_UPLOAD_TOKEN ? { "x-admin-token": ADMIN_UPLOAD_TOKEN } : {})
-        },
+        headers: getUploadHeaders(),
         body: JSON.stringify({
           filename: file.name,
           folder,
@@ -664,6 +672,10 @@ function renderAutodjAutomationConsole(container) {
             <label>Endpoint de Upload MP3 (opcional — rota Vercel / Worker R2)</label>
             <input type="text" class="field-input" id="adj_uploadEndpoint" value="${escapeAttr(cfg.uploadEndpoint || "")}" placeholder="/api/upload-r2">
           </div>
+        </div>
+        <div class="field-group">
+          <label>Token de Upload R2 (opcional — sobrepõe ADMIN_UPLOAD_TOKEN)</label>
+          <input type="password" class="field-input" id="adj_uploadToken" value="${escapeAttr(cfg.uploadToken || "")}" placeholder="Mesmo valor de ADMIN_UPLOAD_TOKEN">
         </div>
         <div class="field-group" style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" id="adj_jingleRequest" ${cfg.usar_vinheta_antes_do_pedido !== false ? "checked" : ""}>
@@ -1144,9 +1156,10 @@ async function uploadFileToR2WithProgress(file, folder, targetInputId, kind = "t
     setAutodjProgress(true, `Solicitando envio de ${file.name}...`, 2);
     const signRes = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(ADMIN_UPLOAD_TOKEN ? { "x-admin-token": ADMIN_UPLOAD_TOKEN } : {}) },
+      headers: getUploadHeaders(),
       body: JSON.stringify({ filename: file.name, folder: cleanFolder, contentType: file.type || "audio/mpeg" })
     });
+    if (!signRes.ok) throw new Error(`HTTP ${signRes.status}`);
     const signed = await signRes.json();
     if (signed?.uploadUrl) {
       await new Promise((resolve, reject) => {
@@ -1163,8 +1176,9 @@ async function uploadFileToR2WithProgress(file, folder, targetInputId, kind = "t
       setAutodjProgress(true, `Concluído: ${file.name}`, 100);
       notify("Vinheta enviada para o R2.");
     }
-  } catch (_) {
-    notify("Falha ao enviar vinheta para o R2.");
+  } catch (err) {
+    setAutodjProgress(true, `Erro: ${err.message || "Falha no envio"}`, 0);
+    notify(`Falha ao enviar vinheta para o R2 (${err.message || "erro"}).`);
   }
 }
 
@@ -1257,7 +1271,8 @@ async function saveAutodjConfig(e) {
   await getAutodjDb().ref("autodj/config").update({
     vinheta_a_cada_n_musicas: Math.max(1, Number(document.getElementById("adj_jingleEvery")?.value || 2)),
     usar_vinheta_antes_do_pedido: Boolean(document.getElementById("adj_jingleRequest")?.checked),
-    uploadEndpoint: String(document.getElementById("adj_uploadEndpoint")?.value || "").trim()
+    uploadEndpoint: String(document.getElementById("adj_uploadEndpoint")?.value || "").trim(),
+    uploadToken: String(document.getElementById("adj_uploadToken")?.value || "").trim()
   });
   notify("Configurações do AutoDJ salvas.");
 }
@@ -1319,7 +1334,6 @@ function renderActiveTab() {
   const container = document.getElementById("cmsContent");
   if (!container) return;
   const tab = adminState.tab;
-  const nowMs = Date.now();
   syncAutodjWorkspaceVisibility();
 
   if (tab === "autodj") {
