@@ -3,83 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoDJ Radar FM 87.9 — Teste</title>
+  <title>AutoDJ Radar FM 87.9 — Diagnóstico</title>
   <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #000000;
-      color: #ffffff;
-      display: flex;
-      justify-content: center;
-      padding: 24px;
-    }
-    .card {
-      width: 100%;
-      max-width: 460px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 16px;
-      padding: 20px;
-      backdrop-filter: blur(16px);
-    }
-    .badge {
-      display: inline-block;
-      background: #0524a2;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    h2 { margin: 4px 0; font-size: 20px; }
-    p { margin: 4px 0 16px; color: #b5b5b5; font-size: 14px; }
-    button {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #1e37d9;
-      color: #fff;
-      font-weight: 700;
-      font-size: 15px;
-      cursor: pointer;
-    }
-    button:hover { background: #053d94; }
-    .fila { margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; }
-    .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 14px; }
-    .item button { width: auto; padding: 6px 12px; font-size: 12px; }
-    input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 10px;
-      margin-bottom: 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.2);
-      background: #111;
-      color: #fff;
-    }
-    .status { font-size: 12px; color: #7dd3fc; margin-top: 10px; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:#000; color:#fff; display:flex; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:480px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:20px; }
+    .badge { display:inline-block; background:#0524a2; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px; }
+    button { width:100%; padding:12px; border:0; border-radius:10px; background:#1e37d9; color:#fff; font-weight:700; cursor:pointer; }
+    .item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); font-size:14px; }
+    .item button { width:auto; padding:6px 12px; font-size:12px; }
+    input { width:100%; box-sizing:border-box; padding:10px; margin:10px 0; border-radius:8px; border:1px solid rgba(255,255,255,.2); background:#111; color:#fff; }
+    .log { margin-top:12px; padding:10px; border-radius:8px; background:#111; font-size:12px; color:#fca5a5; white-space:pre-wrap; min-height:42px; }
+    .ok { color:#86efac; }
   </style>
 </head>
 <body>
   <div class="card">
-    <span class="badge" id="tipoBadge">CARREGANDO...</span>
-    <h2 id="tituloAtual">Conectando à Radar FM...</h2>
-    <p id="artistaAtual">Aguarde a sincronização</p>
+    <span class="badge" id="tipoBadge">AGUARDANDO</span>
+    <h2 id="tituloAtual">Conectando...</h2>
+    <p id="artistaAtual" style="color:#b5b5b5;margin:4px 0 14px;">Verificando Realtime Database</p>
 
     <button id="btnPlay">Ouvir Ao Vivo</button>
-    <div class="status" id="statusTxt">Sincronizado com o Realtime Database</div>
-    <audio id="player" preload="auto"></audio>
+    <audio id="player" preload="auto" controls style="width:100%;margin-top:12px;"></audio>
+    <div class="log" id="logBox">Iniciando...</div>
 
-    <div class="fila">
+    <div style="margin-top:18px;">
       <h3>Pedir Música</h3>
-      <input type="text" id="nomeOuvinte" placeholder="Seu nome (ex: João - Centro)" />
+      <input id="nomeOuvinte" placeholder="Seu nome (ex: João - Centro)" />
       <div id="listaBiblioteca"></div>
     </div>
 
-    <div class="fila">
+    <div style="margin-top:18px;">
       <h3>Fila de Pedidos</h3>
       <div id="listaFila">Nenhum pedido na fila.</div>
     </div>
@@ -87,232 +40,93 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import {
-      getDatabase, ref, onValue, get, push, set, update, runTransaction
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { getDatabase, ref, onValue, push, set } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    const firebaseConfig = {
-      databaseURL: "https://site-radar-fm-default-rtdb.firebaseio.com"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    const FALLBACK_MP3 = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
+    const db = getDatabase(initializeApp({ databaseURL: "https://site-radar-fm-default-rtdb.firebaseio.com" }));
 
     const player = document.getElementById("player");
     const btnPlay = document.getElementById("btnPlay");
-    const tituloAtual = document.getElementById("tituloAtual");
-    const artistaAtual = document.getElementById("artistaAtual");
-    const tipoBadge = document.getElementById("tipoBadge");
-    const statusTxt = document.getElementById("statusTxt");
+    const logBox = document.getElementById("logBox");
     const listaBiblioteca = document.getElementById("listaBiblioteca");
     const listaFila = document.getElementById("listaFila");
-    const nomeOuvinte = document.getElementById("nomeOuvinte");
 
-    let audioLiberado = false;
-    let estadoLocal = null;
-    let trocando = false;
+    let estadoAtual = null;
 
-    function obterCategoriaDaHora() {
-      const h = new Date().getHours();
-      if (h >= 5 && h < 8) return "sertanejo";
-      if (h >= 8 && h < 12) return "hits";
-      if (h >= 12 && h < 14) return "pop";
-      if (h >= 14 && h < 18) return "hits";
-      if (h >= 18 && h < 24) return "flashback";
-      return "pop";
+    function log(msg, ok = false) {
+      logBox.className = ok ? "log ok" : "log";
+      logBox.textContent = msg;
     }
 
-    function escolherAleatorio(lista) {
-      return lista[Math.floor(Math.random() * lista.length)];
+    function resolverUrl(url) {
+      if (!url || url.includes("SEU-DOMINIO-R2")) return FALLBACK_MP3;
+      return url;
     }
 
-    async function avancarFaixa(iniciadoEmEsperado) {
-      if (trocando) return;
-      trocando = true;
-      try {
-        const snapAll = await get(ref(db, "autodj"));
-        const data = snapAll.val() || {};
-        const config = data.config || { vinheta_a_cada_n_musicas: 2, usar_vinheta_antes_do_pedido: true };
-        const biblioteca = data.biblioteca || {};
-        const vinhetas = data.vinhetas || {};
-        const fila = data.fila_pedidos || {};
-        const atual = data.estado_atual || {};
-
-        if (atual.iniciadoEm !== iniciadoEmEsperado) {
-          trocando = false;
-          return;
-        }
-
-        const pendentes = Object.entries(fila)
-          .filter(([, v]) => v.status === "pendente")
-          .sort((a, b) => a[1].criadoEm - b[1].criadoEm);
-
-        const vinhetasGerais = Object.entries(vinhetas).filter(([, v]) => v.tipo === "geral");
-        const vinhetasPedido = Object.entries(vinhetas).filter(([, v]) => v.tipo === "pedido");
-
-        let proximo = null;
-        let pedidoParaMarcar = null;
-        const contador = atual.musicasDesdeUltimaVinheta || 0;
-
-        if (pendentes.length > 0 && atual.tipo !== "vinheta_pedido" && config.usar_vinheta_antes_do_pedido && vinhetasPedido.length > 0) {
-          const [vid, v] = escolherAleatorio(vinhetasPedido);
-          proximo = {
-            tipo: "vinheta_pedido",
-            id: vid,
-            titulo: v.titulo,
-            artista: "Radar FM 87.9",
-            url: v.url,
-            duracao: v.duracao || 6,
-            iniciadoEm: Date.now(),
-            pedidoPor: pendentes[0][1].ouvinte,
-            musicasDesdeUltimaVinheta: 0
-          };
-        } else if (pendentes.length > 0) {
-          const [pid, p] = pendentes[0];
-          const m = biblioteca[p.musicaId];
-          if (m) {
-            pedidoParaMarcar = pid;
-            proximo = {
-              tipo: "musica",
-              id: p.musicaId,
-              titulo: m.titulo,
-              artista: m.artista,
-              url: m.url,
-              duracao: m.duracao || 180,
-              iniciadoEm: Date.now(),
-              pedidoPor: p.ouvinte,
-              musicasDesdeUltimaVinheta: 0
-            };
-          }
-        }
-
-        if (!proximo && atual.tipo === "musica" && contador >= (config.vinheta_a_cada_n_musicas || 2) && vinhetasGerais.length > 0) {
-          const [vid, v] = escolherAleatorio(vinhetasGerais);
-          proximo = {
-            tipo: "vinheta",
-            id: vid,
-            titulo: v.titulo,
-            artista: "Radar FM 87.9",
-            url: v.url,
-            duracao: v.duracao || 7,
-            iniciadoEm: Date.now(),
-            pedidoPor: null,
-            musicasDesdeUltimaVinheta: 0
-          };
-        }
-
-        if (!proximo) {
-          const cat = obterCategoriaDaHora();
-          const todas = Object.entries(biblioteca);
-          const daCategoria = todas.filter(([, m]) => m.categoria === cat);
-          const pool = daCategoria.length > 0 ? daCategoria : todas;
-          if (pool.length === 0) return;
-
-          const [mid, m] = escolherAleatorio(pool);
-          proximo = {
-            tipo: "musica",
-            id: mid,
-            titulo: m.titulo,
-            artista: m.artista,
-            url: m.url,
-            duracao: m.duracao || 180,
-            iniciadoEm: Date.now(),
-            pedidoPor: null,
-            musicasDesdeUltimaVinheta: contador + 1
-          };
-        }
-
-        const res = await runTransaction(ref(db, "autodj/estado_atual"), (curr) => {
-          if (curr && curr.iniciadoEm === iniciadoEmEsperado) {
-            return proximo;
-          }
-          return;
-        });
-
-        if (res.committed && pedidoParaMarcar) {
-          await update(ref(db, `autodj/fila_pedidos/${pedidoParaMarcar}`), { status: "tocado" });
-        }
-      } finally {
-        trocando = false;
-      }
-    }
-
-    function sincronizarAudio(estado) {
-      if (!estado || !estado.url) return;
-      estadoLocal = estado;
-
-      const decorrido = Math.max(0, (Date.now() - estado.iniciadoEm) / 1000);
-      if (decorrido >= (estado.duracao || 180)) {
-        avancarFaixa(estado.iniciadoEm);
-        return;
-      }
-
-      tipoBadge.textContent = estado.tipo === "musica"
-        ? (estado.pedidoPor ? `PEDIDO DE ${estado.pedidoPor.toUpperCase()}` : "NO AR • MÚSICA")
-        : "VINHETA • RADAR FM";
-      tituloAtual.textContent = estado.titulo;
-      artistaAtual.textContent = estado.artista;
-
-      if (player.src !== estado.url) {
-        player.src = estado.url;
-      }
-
-      player.currentTime = decorrido;
-      if (audioLiberado) {
-        player.play().catch(() => {});
-      }
-      statusTxt.textContent = `Sincronizado em ${Math.floor(decorrido)}s / ${estado.duracao}s`;
-    }
-
-    btnPlay.addEventListener("click", () => {
-      audioLiberado = true;
-      btnPlay.textContent = "Tocando Ao Vivo";
-      if (estadoLocal) {
-        const decorrido = Math.max(0, (Date.now() - estadoLocal.iniciadoEm) / 1000);
-        player.currentTime = decorrido;
-        player.play().catch((err) => {
-          statusTxt.textContent = "Aguardando MP3 válido no R2 (" + err.name + ")";
-        });
-      }
+    player.addEventListener("error", () => {
+      const code = player.error ? player.error.code : "desconhecido";
+      log(`Erro no <audio> (código ${code}) na URL: ${player.currentSrc}`);
     });
 
-    player.addEventListener("ended", () => {
-      if (estadoLocal) avancarFaixa(estadoLocal.iniciadoEm);
+    btnPlay.addEventListener("click", async () => {
+      if (!estadoAtual) return log("Ainda não chegou estado_atual do Firebase.");
+      const url = resolverUrl(estadoAtual.url);
+      if (player.src !== url) player.src = url;
+      const dur = estadoAtual.duracao || 180;
+      const decorrido = (Date.now() - (estadoAtual.iniciadoEm || Date.now())) / 1000;
+      player.currentTime = decorrido > 0 && decorrido < dur ? decorrido : 0;
+      try {
+        await player.play();
+        btnPlay.textContent = "Tocando Ao Vivo";
+        log(`Tocando: ${url === FALLBACK_MP3 ? "MP3 de teste (troque o R2 depois)" : url}`, true);
+      } catch (e) {
+        log(`Falha ao dar play: ${e.message}`);
+      }
     });
 
     onValue(ref(db, "autodj/estado_atual"), (snap) => {
-      sincronizarAudio(snap.val());
-    });
+      const val = snap.val();
+      if (!val) return log("autodj/estado_atual veio vazio (null). Confira o caminho no Realtime Database.");
+      estadoAtual = val;
+      document.getElementById("tipoBadge").textContent = (val.tipo || "AUDIO").toUpperCase();
+      document.getElementById("tituloAtual").textContent = val.titulo || "Sem título";
+      document.getElementById("artistaAtual").textContent = val.artista || "Radar FM 87.9";
+      const url = resolverUrl(val.url);
+      if (player.src !== url) player.src = url;
+      log(url === FALLBACK_MP3
+        ? "Firebase OK! Usando MP3 de teste porque a URL do R2 ainda é placeholder."
+        : "Firebase OK! Áudio sincronizado.", true);
+    }, (err) => log(`Erro lendo estado_atual: ${err.message}`));
 
     onValue(ref(db, "autodj/biblioteca"), (snap) => {
       const bib = snap.val() || {};
       listaBiblioteca.innerHTML = "";
-      Object.entries(bib).forEach(([id, m]) => {
-        const div = document.createElement("div");
-        div.className = "item";
-        div.innerHTML = `<span>${m.titulo} — <small>${m.artista}</small></span>`;
+      const entries = Object.entries(bib);
+      if (!entries.length) {
+        listaBiblioteca.innerHTML = "<small style='color:#aaa;'>Nenhuma música em autodj/biblioteca.</small>";
+        return;
+      }
+      for (const [id, m] of entries) {
+        const row = document.createElement("div");
+        row.className = "item";
+        row.innerHTML = `<span>${m.titulo} — <small>${m.artista}</small></span>`;
         const btn = document.createElement("button");
         btn.textContent = "Pedir";
         btn.onclick = async () => {
-          const ouvinte = nomeOuvinte.value.trim() || "Ouvinte";
-          await set(push(ref(db, "autodj/fila_pedidos")), {
-            musicaId: id,
-            ouvinte,
-            status: "pendente",
-            criadoEm: Date.now()
-          });
+          const ouvinte = document.getElementById("nomeOuvinte").value.trim() || "Ouvinte";
+          await set(push(ref(db, "autodj/fila_pedidos")), { musicaId: id, ouvinte, status: "pendente", criadoEm: Date.now() });
         };
-        div.appendChild(btn);
-        listaBiblioteca.appendChild(div);
-      });
-    });
+        row.appendChild(btn);
+        listaBiblioteca.appendChild(row);
+      }
+    }, (err) => log(`Erro lendo biblioteca: ${err.message}`));
 
     onValue(ref(db, "autodj/fila_pedidos"), (snap) => {
       const fila = snap.val() || {};
       const pendentes = Object.values(fila).filter((p) => p.status === "pendente");
-      listaFila.innerHTML = pendentes.length === 0
-        ? "Nenhum pedido na fila."
-        : pendentes.map((p, i) => `<div class="item"><span>${i + 1}. ${p.ouvinte} (${p.musicaId})</span></div>`).join("");
+      listaFila.innerHTML = pendentes.length
+        ? pendentes.map((p, i) => `<div class="item">${i + 1}. ${p.ouvinte} (${p.musicaId})</div>`).join("")
+        : "Nenhum pedido na fila.";
     });
   </script>
 </body>
